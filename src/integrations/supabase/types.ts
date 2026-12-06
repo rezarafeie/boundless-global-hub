@@ -4500,6 +4500,67 @@ export type Database = {
           },
         ]
       }
+      direct_enrollment_requests: {
+        Row: {
+          course_id: string
+          created_at: string
+          direct_contact_id: string
+          enrollment_id: string | null
+          id: string
+          instagram_username: string
+          lease_until: string
+          owner_token: string
+          phone: string
+          response_json: Json | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          direct_contact_id: string
+          enrollment_id?: string | null
+          id?: string
+          instagram_username?: string
+          lease_until: string
+          owner_token: string
+          phone: string
+          response_json?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          direct_contact_id?: string
+          enrollment_id?: string | null
+          id?: string
+          instagram_username?: string
+          lease_until?: string
+          owner_token?: string
+          phone?: string
+          response_json?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "direct_enrollment_requests_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "direct_enrollment_requests_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       discount_codes: {
         Row: {
           code: string
@@ -10847,6 +10908,16 @@ export type Database = {
       check_sales_agent_lead_access: {
         Args: { p_agent_user_id: number; p_enrollment_id: string }
         Returns: boolean
+      }
+      claim_direct_enrollment: {
+        Args: {
+          p_contact_id: string
+          p_course_id: string
+          p_owner: string
+          p_phone: string
+          p_username: string
+        }
+        Returns: Json
       }
       claim_social_enrollment_event: {
         Args: Record<PropertyKey, never>
