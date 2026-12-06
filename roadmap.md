@@ -1,3 +1,8 @@
+## Direct synchronous enrollment
+- [ ] Add authenticated synchronous Direct endpoint with normalized optional email and phone, free-course guards and existing lifecycle reuse
+- [ ] Protect concurrent/repeated requests with service-only enrollment claims and reuse the saved activation link
+- [ ] Verify policy tests and deployed HTTP registration/replay; document the real endpoint and remaining Direct-side configuration
+
 ## Public page section alignment
 - [x] Unify section widths and side gutters across home, course catalog, founder and public content pages without changing application screens
 - [x] Remove doubled container spacing and align the hero, gallery, ecosystem and Iran banners
