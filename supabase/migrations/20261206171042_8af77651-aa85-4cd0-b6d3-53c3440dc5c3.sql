@@ -1,0 +1,2 @@
+CREATE POLICY direct_enrollment_service_only ON public.direct_enrollment_requests FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE INDEX direct_enrollment_enrollment_idx ON public.direct_enrollment_requests(enrollment_id);

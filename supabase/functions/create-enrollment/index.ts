@@ -2,6 +2,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { ensureAccessWindow } from '../_shared/gamification.ts'
 import { allowsMissingSocialEmail } from '../_shared/social-email-policy.ts'
 import { authorizeHub, effectiveCoursePrice } from '../_shared/hub-policy.ts'
+import { authorizeDirect, getDirectFreeCourse } from '../_shared/direct-enrollment-policy.ts'
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -33,7 +36,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    console.log('📥 Request body received:', body);
+    console.log('📥 Enrollment request received');
 
     const {
       course_id,
@@ -51,7 +54,17 @@ Deno.serve(async (req) => {
     } = body;
 
     const email = typeof suppliedEmail === 'string' ? suppliedEmail.trim().toLowerCase() || null : null;
-    const phone = typeof suppliedPhone === 'string' ? suppliedPhone.trim() || null : null;
+    const phone = typeof suppliedPhone === 'string' ? suppliedPhone.trim() : '';
+    let trustedDirectEnrollment = false;
+    if (req.headers.has('x-direct-enroll-secret')) {
+      await authorizeDirect(req.headers.get('x-direct-enroll-secret'), Deno.env.get('DIRECT_ENROLL_SECRET'));
+      await getDirectFreeCourse(supabase, course_id);
+      const { data: claim, error } = await supabase.from('direct_enrollment_requests').select('course_id,phone,status,owner_token,lease_until')
+        .eq('id', body.direct_request_id).maybeSingle();
+      trustedDirectEnrollment = !error && claim?.status === 'processing' && claim.course_id === course_id && claim.phone === phone &&
+        claim.owner_token === body.direct_owner_token && Date.parse(claim.lease_until) > Date.now() && payment_amount === 0;
+      if (!trustedDirectEnrollment) throw new Error('Invalid Direct enrollment claim');
+    }
     let trustedHubEnrollment = false;
     if (req.headers.has('x-hub-internal-auth')) {
       await authorizeHub(req.headers.get('x-hub-internal-auth'), Deno.env.get('HUB_SHARED_SECRET'));
@@ -63,14 +76,14 @@ Deno.serve(async (req) => {
       if (!trustedHubEnrollment) throw new Error('Invalid Hub enrollment');
     }
     let optionalSocialEmail = false;
-    if (!email) {
+    if (!email && !trustedDirectEnrollment) {
       const { data: course } = await supabase.from('courses').select('price').eq('id', course_id).maybeSingle();
       optionalSocialEmail = allowsMissingSocialEmail(req.headers.get('x-social-enrollment-secret'),
         Deno.env.get('NOVINHUB_ENROLLMENT_WEBHOOK_SECRET'), course?.price, payment_amount);
     }
 
     // Validate required fields
-    if (!course_id || !full_name || (!email && !optionalSocialEmail) || (!phone && !trustedHubEnrollment) || (payment_amount === null || payment_amount === undefined)) {
+    if (!course_id || !full_name || (!email && !optionalSocialEmail && !trustedDirectEnrollment) || (!phone && !trustedHubEnrollment) || (payment_amount === null || payment_amount === undefined)) {
       console.error('❌ Validation failed. Missing fields:', {
         course_id: !!course_id,
         full_name: !!full_name,
@@ -126,7 +139,7 @@ Deno.serve(async (req) => {
               last_name: full_name.trim().split(' ').slice(1).join(' ') || '',
               full_name: full_name.trim(),
               country_code: country_code || '+98',
-              signup_source: 'enrollment',
+              signup_source: trustedDirectEnrollment ? 'instagram_direct' : 'enrollment',
               is_approved: true,
               role: 'user'
             })
@@ -168,7 +181,7 @@ Deno.serve(async (req) => {
     console.log('👤 Using chat_user_id:', resolvedChatUserId);
 
     // Check if enrollment already exists by email and phone (skip if force_create is true)
-    if (!force_create) {
+    if (!force_create && !trustedDirectEnrollment) {
       const { data: existingEnrollmentByEmail } = email ? await supabase
         .from('enrollments')
         .select('id, payment_status, chat_user_id')
@@ -387,6 +400,14 @@ Deno.serve(async (req) => {
 
     console.log('✅ Enrollment created successfully:', createdEnrollment);
 
+    if (trustedDirectEnrollment) {
+      const { error: claimError } = await supabase.from('direct_enrollment_requests').update({ enrollment_id: createdEnrollment.id })
+        .eq('id', body.direct_request_id).eq('owner_token', body.direct_owner_token);
+      if (claimError) throw new Error('Could not save Direct enrollment reference');
+    }
+
+    // Direct returns after durable registration; existing lifecycle runs unchanged off the response path.
+    const completeLifecycle = async () => {
     // Start the gamified free-access window (sends the welcome message) for opted-in courses
     if (createdEnrollment.payment_status === 'completed' && resolvedChatUserId) {
       try {
@@ -516,6 +537,10 @@ Deno.serve(async (req) => {
         console.error('❌ SpotPlayer license error (non-blocking):', licenseError);
       }
     }
+
+    };
+    if (trustedDirectEnrollment) EdgeRuntime.waitUntil(completeLifecycle().catch(() => console.error('Direct enrollment lifecycle failed')));
+    else await completeLifecycle();
 
     return new Response(
       JSON.stringify({

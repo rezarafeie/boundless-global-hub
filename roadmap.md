@@ -1,7 +1,8 @@
 ## Direct synchronous enrollment
-- [ ] Add authenticated synchronous Direct endpoint with normalized optional email and phone, free-course guards and existing lifecycle reuse
-- [ ] Protect concurrent/repeated requests with service-only enrollment claims and reuse the saved activation link
-- [ ] Verify policy tests and deployed HTTP registration/replay; document the real endpoint and remaining Direct-side configuration
+- [x] Add authenticated synchronous Direct endpoint with normalized optional email and phone, free-course guards and existing lifecycle reuse
+- [x] Protect concurrent/repeated requests with service-only enrollment claims and reuse the saved activation link
+- [x] Verify 15 policy/handler tests and deployed existing-enrollment HTTP response (2.45s), replay (0.39s), paid-course/input/auth rejection, saved response readback and unchanged enrollment count; document real endpoint
+- [ ] Verify new registration and two-message Instagram delivery through the published Direct flow (requires configuring its endpoint/shared secret and a consenting Instagram test account; existing-enrollment HTTP flow verified without sending messages)
 
 ## Public page section alignment
 - [x] Unify section widths and side gutters across home, course catalog, founder and public content pages without changing application screens
