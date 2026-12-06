@@ -264,16 +264,11 @@ export async function processEnrollmentQueue(limit = 10) {
         const { data, error } = await client.from('enrollments').select('*').eq('id', job.enrollment_id).single();
         if (error) throw error;
         enrollment = data;
-      } else if (existingUser) {
-        const { data, error } = await client.from('enrollments').select('*').eq('course_id', course.id)
-          .eq('chat_user_id', existingUser.id).in('payment_status', ['completed', 'success']).order('created_at').limit(1).maybeSingle();
-        if (error) throw error;
-        enrollment = data;
       }
       if (!enrollment) {
         const result = await invoke('create-enrollment', {
           course_id: course.id, full_name: person.name, phone: person.phone, email: person.email || null,
-          payment_amount: 0, payment_method: 'free', country_code: '+98', chat_user_id: existingUser?.id,
+          payment_amount: 0, payment_method: 'free', country_code: '+98', chat_user_id: existingUser?.id, force_create: true,
         });
         enrollment = result.enrollment;
       }

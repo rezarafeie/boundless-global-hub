@@ -1,5 +1,6 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
+import { DIRECT_DEFAULT_TEMPLATE } from '../_shared/direct-enrollment-policy.ts';
 import { db, requireSocialAdmin, eligibleFreeCourse } from '../_shared/social-enrollment.ts';
 
 const ruleSchema = z.object({
@@ -45,6 +46,21 @@ Deno.serve(async req => {
         return json({ error: 'برای این فرم یا کلمه کلیدی قبلاً قانون فعال وجود دارد' }, 400);
       }
       const result = id ? await client.from('social_enrollment_rules').update(rule).eq('id', id) : await client.from('social_enrollment_rules').insert(rule);
+      if (result.error) throw result.error;
+      return json({ success: true });
+    }
+    if (body.action === 'direct_get') {
+      const { data, error } = await client.from('social_settings').select('id,direct_enroll_message_template').order('id').limit(1).maybeSingle();
+      if (error) throw error;
+      return json({ template: data?.direct_enroll_message_template || DIRECT_DEFAULT_TEMPLATE, default_template: DIRECT_DEFAULT_TEMPLATE,
+        endpoint: `${Deno.env.get('SUPABASE_URL')}/functions/v1/direct-enroll`, secret_configured: !!Deno.env.get('DIRECT_ENROLL_SECRET') });
+    }
+    if (body.action === 'direct_save') {
+      const template = z.string().trim().min(1).max(1000).parse(body.template);
+      if (!template.includes('{activation_link}')) return json({ error: 'متن باید {activation_link} را داشته باشد' }, 400);
+      const { data: row } = await client.from('social_settings').select('id').order('id').limit(1).maybeSingle();
+      const result = row ? await client.from('social_settings').update({ direct_enroll_message_template: template }).eq('id', row.id)
+        : await client.from('social_settings').insert({ direct_enroll_message_template: template });
       if (result.error) throw result.error;
       return json({ success: true });
     }

@@ -8133,6 +8133,7 @@ export type Database = {
           ai_language: string
           ai_tone: string
           business_hours: NonNullable<Json>
+          direct_enroll_message_template: string | null
           escalation_rules: NonNullable<Json>
           id: number
           novinhub_default_account_id: string | null
@@ -8145,6 +8146,7 @@ export type Database = {
           ai_language?: string
           ai_tone?: string
           business_hours?: NonNullable<Json>
+          direct_enroll_message_template?: string | null
           escalation_rules?: NonNullable<Json>
           id?: number
           novinhub_default_account_id?: string | null
@@ -8156,6 +8158,7 @@ export type Database = {
           ai_language?: string
           ai_tone?: string
           business_hours?: NonNullable<Json>
+          direct_enroll_message_template?: string | null
           escalation_rules?: NonNullable<Json>
           id?: number
           novinhub_default_account_id?: string | null

@@ -83,11 +83,8 @@ export async function handleDirect(req: Request) {
       } else if (emailUsers.length === 1 && !emailUsers[0].phone) user = emailUsers[0];
       // An email owned by another phone is ignored rather than blocking enrollment.
       if (!user && input.email && emailUsers.length) input.email = '';
-      if (user) {
-        enrollment = await checked(db.from('enrollments').select('id,chat_user_id,payment_status,course_id,phone').eq('course_id', course.id)
-          .eq('chat_user_id', user.id).in('payment_status', ['completed', 'success']).order('created_at').order('id').limit(1).maybeSingle());
-      }
-      if (!enrollment) {
+      // Like website free enrollment: always create a fresh enrollment so list, email, webhook, SMS and a new short activation token all run.
+      {
         const created = await invoke('create-enrollment', {
           course_id: course.id, full_name: input.full_name, phone: input.phone, email: input.email || null,
           payment_amount: 0, payment_method: 'free', country_code: '+98', chat_user_id: user?.id,
@@ -103,7 +100,8 @@ export async function handleDirect(req: Request) {
     const activation = await invoke('support-activation-create', { user_id: enrollment.chat_user_id, course_id: course.id, enrollment_id: enrollment.id });
     const row = activation.activation;
     // The saved short bot URL is reused, never generate a second activation token.
-    const reply = directResponse(input.full_name, course.title, row?.bot_deep_link || row?.support_prefilled_link);
+    const settings = await checked(db.from('social_settings').select('direct_enroll_message_template').order('id').limit(1).maybeSingle());
+    const reply = directResponse(input.full_name, course.title, row?.bot_deep_link || row?.support_prefilled_link, settings?.direct_enroll_message_template);
     const saved = await checked(db.from('direct_enrollment_requests').update({ response_json: reply, status: 'completed' })
       .eq('id', claim.id).eq('owner_token', owner).select('id').single());
     if (!saved) throw new DirectError(503, 'save_failed');

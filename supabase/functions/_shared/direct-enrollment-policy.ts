@@ -56,10 +56,11 @@ export async function getDirectFreeCourse(db: any, courseId: string) {
   if (!directCourseIsFree(course, results[1].data, results[2].data)) throw new DirectError(422, 'course_not_free');
   return course;
 }
-export function directResponse(fullName: string, title: string, url: unknown) {
+export const DIRECT_DEFAULT_TEMPLATE = '{name} عزیز، ثبت‌نامت در دورهٔ «{course_title}» انجام شد ✅\nبرای فعال‌سازی پشتیبانی روی این لینک بزن:\n{activation_link}';
+export function directResponse(fullName: string, title: string, url: unknown, template?: string | null) {
   if (typeof url !== 'string') throw new DirectError(502, 'activation_unavailable');
   let parsed: URL;
   try { parsed = new URL(url); } catch { throw new DirectError(502, 'activation_unavailable'); }
   if (parsed.protocol !== 'https:' || !['t.me', 'telegram.me'].includes(parsed.hostname)) throw new DirectError(502, 'activation_unavailable');
-  return { ok: true, message: `${fullName} عزیز، ثبت‌نامت در دورهٔ «${title}» انجام شد ✅\nبرای فعال‌سازی پشتیبانی روی این لینک بزن:\n${url}`, activation_url: url };
+  return { ok: true, message: (template?.trim() || DIRECT_DEFAULT_TEMPLATE).replaceAll('{name}', fullName).replaceAll('{course_title}', title).replaceAll('{activation_link}', url), activation_url: url };
 }

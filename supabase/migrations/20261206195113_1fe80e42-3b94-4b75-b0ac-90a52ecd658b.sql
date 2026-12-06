@@ -1,0 +1,2 @@
+ALTER TABLE public.social_settings ADD COLUMN IF NOT EXISTS direct_enroll_message_template text;
+INSERT INTO public.social_settings (id) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM public.social_settings);
