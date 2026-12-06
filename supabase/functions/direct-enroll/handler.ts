@@ -69,12 +69,20 @@ export async function handleDirect(req: Request) {
         checked(db.from('chat_users').select('id,phone,email').in('phone', phoneVariants).limit(11)),
         input.email ? checked(db.from('chat_users').select('id,phone,email').eq('email', input.email).limit(11)) : Promise.resolve([]),
       ]);
-      if (phoneUsers.length > 1 || emailUsers.length > 1) throw new DirectError(409, 'identity_conflict');
-      const emailUser = emailUsers[0], phoneUser = phoneUsers[0];
-      if ((emailUser && directPhone(emailUser.phone ?? '') !== input.phone) ||
-        (emailUser && phoneUser && emailUser.id !== phoneUser.id) ||
-        (input.email && phoneUser?.email && phoneUser.email.toLowerCase() !== input.email)) throw new DirectError(409, 'identity_conflict');
-      const user = emailUser || phoneUser;
+      // Legacy duplicates (0912…/912…) are common: pick one primary account instead of rejecting.
+      let user: any = null;
+      if (phoneUsers.length) {
+        const ids = phoneUsers.map((u: any) => u.id);
+        const enrolled = await checked(db.from('enrollments').select('chat_user_id').eq('course_id', course.id)
+          .in('chat_user_id', ids).in('payment_status', ['completed', 'success']).order('created_at').limit(1));
+        const enrolledId = enrolled?.[0]?.chat_user_id;
+        const sorted = [...phoneUsers].sort((a: any, b: any) => Number(a.id) - Number(b.id));
+        user = sorted.find((u: any) => u.id === enrolledId)
+          || (input.email && sorted.find((u: any) => u.email?.toLowerCase() === input.email))
+          || sorted.find((u: any) => u.email) || sorted[0];
+      } else if (emailUsers.length === 1 && !emailUsers[0].phone) user = emailUsers[0];
+      // An email owned by another phone is ignored rather than blocking enrollment.
+      if (!user && input.email && emailUsers.length) input.email = '';
       if (user) {
         enrollment = await checked(db.from('enrollments').select('id,chat_user_id,payment_status,course_id,phone').eq('course_id', course.id)
           .eq('chat_user_id', user.id).in('payment_status', ['completed', 'success']).order('created_at').order('id').limit(1).maybeSingle());
