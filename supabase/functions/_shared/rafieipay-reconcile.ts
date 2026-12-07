@@ -2,10 +2,17 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { rafieipayGet } from './rafieipay.ts';
 import { verifiedRafieipayPayment } from './rafieipay-verification-policy.ts';
 
+type ReconciliationEnrollment = {
+  id: string; payment_status: string; payment_amount: number; zarinpal_authority: string | null;
+  zarinpal_ref_id: string | null; payment_method: string; full_name: string; email: string | null;
+  phone: string; course_id: string; chat_users?: Record<string, unknown>;
+  courses?: { is_spotplayer_enabled?: boolean }; tests?: Record<string, unknown>;
+};
+
 export async function reconcileRafieipayEnrollment(db: SupabaseClient, enrollmentId: string, enrollmentType: 'course' | 'test') {
   const table = enrollmentType === 'test' ? 'test_enrollments' : 'enrollments';
   const selection: string = enrollmentType === 'test' ? '*, tests(title,slug)' : '*, courses(*), chat_users:chat_user_id(*)';
-  const { data: enrollment, error } = await db.from(table).select(selection).eq('id', enrollmentId).single();
+  const { data: enrollment, error } = await db.from(table).select(selection).eq('id', enrollmentId).single<ReconciliationEnrollment>();
   if (error || !enrollment) throw new Error('ثبت‌نام یافت نشد');
   const course = enrollmentType === 'test' ? enrollment.tests : enrollment.courses;
   if (['completed', 'success'].includes(enrollment.payment_status)) {
@@ -26,7 +33,7 @@ export async function reconcileRafieipayEnrollment(db: SupabaseClient, enrollmen
     .eq('id', enrollmentId).not('payment_status', 'in', '(completed,success)').select('id');
   if (updateError) throw new Error(`ذخیره تأیید پرداخت انجام نشد: ${updateError.message}`);
   const firstActivation = (changed?.length ?? 0) > 0;
-  const { data: saved, error: readError } = await db.from(table).select(selection).eq('id', enrollmentId).single();
+  const { data: saved, error: readError } = await db.from(table).select(selection).eq('id', enrollmentId).single<ReconciliationEnrollment>();
   if (readError || !saved || !['completed', 'success'].includes(saved.payment_status)) throw new Error('تأیید پرداخت در ثبت‌نام ذخیره نشده است');
   if (firstActivation) {
     const url = Deno.env.get('SUPABASE_URL');

@@ -149,6 +149,6 @@
 - [ ] Verify a real keyword-bearing submission from Direct and the signed-in social settings page (requires the user's Direct flow and admin session; external Supabase cannot mint a preview session)
 
 ## Free-market exchange-rate recovery
-- [ ] Verify live open providers, Toman units and timestamp freshness
-- [ ] Share validated fallback and persistent last-good rates across browser, hourly updater and payment FX
-- [ ] Test outages, stale/invalid responses, units and real current course prices
+- [x] Verify NerkhAra USDT/USD and independent PriceToDay free-market USD HTTP JSON, timestamp, units and open CORS from the global sandbox; Iran-network availability cannot be verified here
+- [x] Share validated fallback and persistent last-good rates across browser, hourly updater and payment FX; preserve hourly schedule with single-use private refresh tickets
+- [x] Verify 12 rate/payment tests, transactional persistence/ticket regression, real scheduler HTTP 200 updating all 7 dollar courses, real checkout primary rate and independent fallback with primary blocked; no actual payment was made
