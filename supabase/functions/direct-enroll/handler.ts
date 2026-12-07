@@ -42,7 +42,7 @@ export async function handleDirect(req: Request) {
     const owner = crypto.randomUUID();
     const claim = await checked(db.rpc('claim_direct_enrollment', {
       p_course_id: input.course_id, p_phone: input.phone, p_contact_id: input.direct_contact_id,
-      p_username: input.instagram_username, p_owner: owner,
+      p_username: input.instagram_username, p_owner: owner, p_keyword: input.keyword || null,
     }));
     if (claim.conflict) throw new DirectError(409, 'identity_conflict');
     const loadEnrollment = async (id: string) => checked(db.from('enrollments').select('id,chat_user_id,payment_status,course_id,phone').eq('id', id).maybeSingle());

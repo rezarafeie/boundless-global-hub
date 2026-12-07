@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Copy, Loader2 } from 'lucide-react';
+import DirectKeywordReport from './DirectKeywordReport';
 
 type DirectSettings = { template: string; default_template: string; endpoint: string; secret_configured: boolean };
 
@@ -58,5 +59,6 @@ export default function DirectServiceSettings() {
         <Button variant="outline" onClick={() => setTemplate(data.default_template)}>متن پیش‌فرض</Button>
       </div>
     </>}
+    <DirectKeywordReport enabled={!!token} scope={token || ''} loadReport={call} />
   </section>;
 }

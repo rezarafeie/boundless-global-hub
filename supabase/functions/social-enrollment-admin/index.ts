@@ -49,6 +49,14 @@ Deno.serve(async req => {
       if (result.error) throw result.error;
       return json({ success: true });
     }
+    if (body.action === 'direct_report') {
+      const parsed = z.object({ start: z.string().datetime({ offset: true }), end: z.string().datetime({ offset: true }) })
+        .refine(v => Date.parse(v.end) > Date.parse(v.start)).safeParse(body);
+      if (!parsed.success) return json({ error: 'بازهٔ زمانی معتبر انتخاب کنید' }, 400);
+      const { data, error } = await client.rpc('direct_keyword_report', { p_start: parsed.data.start, p_end: parsed.data.end });
+      if (error) throw error;
+      return json({ rows: data });
+    }
     if (body.action === 'direct_get') {
       const { data, error } = await client.from('social_settings').select('id,direct_enroll_message_template').order('id').limit(1).maybeSingle();
       if (error) throw error;

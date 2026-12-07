@@ -4508,6 +4508,7 @@ export type Database = {
           enrollment_id: string | null
           id: string
           instagram_username: string
+          keyword: string | null
           lease_until: string
           owner_token: string
           phone: string
@@ -4523,6 +4524,7 @@ export type Database = {
           enrollment_id?: string | null
           id?: string
           instagram_username?: string
+          keyword?: string | null
           lease_until: string
           owner_token: string
           phone: string
@@ -4537,6 +4539,7 @@ export type Database = {
           enrollment_id?: string | null
           id?: string
           instagram_username?: string
+          keyword?: string | null
           lease_until?: string
           owner_token?: string
           phone?: string
@@ -10916,6 +10919,7 @@ export type Database = {
         Args: {
           p_contact_id: string
           p_course_id: string
+          p_keyword?: string
           p_owner: string
           p_phone: string
           p_username: string
@@ -11033,6 +11037,10 @@ export type Database = {
       detect_country_code_from_phone: {
         Args: { phone_number: string }
         Returns: string
+      }
+      direct_keyword_report: {
+        Args: { p_end: string; p_start: string }
+        Returns: Json
       }
       dispatch_enrollment_sms: {
         Args: Record<PropertyKey, never>

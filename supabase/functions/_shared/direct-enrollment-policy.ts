@@ -24,6 +24,7 @@ const schema = z.object({
   instagram_username: z.string().max(100).optional().transform(cleanDirect),
   direct_contact_id: z.string().transform(cleanDirect).pipe(z.string().min(1).max(200)),
   source: z.literal('instagram_direct'),
+  keyword: z.string().trim().max(200).optional().transform(cleanDirect),
 }).strict();
 export function parseDirect(body: unknown) {
   const parsed = schema.safeParse(body);

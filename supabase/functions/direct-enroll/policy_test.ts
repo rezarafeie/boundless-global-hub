@@ -2,6 +2,14 @@ import { assertEquals, assertRejects, assertThrows, assert } from 'https://deno.
 import { parseDirect, directPhone, directCourseIsFree, authorizeDirect, DirectError, DIRECT_RESPONSE_MS, directResponse } from '../_shared/direct-enrollment-policy.ts';
 
 const input = { course_id: 'b97c19b7-98d3-4891-b00f-93bfb7711487', full_name: 'علی رضایی', phone: '09123456789', email: '', direct_contact_id: '11812345678901234', source: 'instagram_direct' };
+Deno.test('optional Instagram keyword preserves Persian text and trims whitespace', () => {
+  assertEquals(parseDirect({ ...input, keyword: ' لوکیشن ' }).keyword, 'لوکیشن');
+  for (const keyword of [undefined, '', '   ', '{{keyword}}']) assertEquals(parseDirect({ ...input, keyword }).keyword, '');
+});
+Deno.test('keyword rejects nontext and oversized values', () => {
+  for (const keyword of [12, null, 'ک'.repeat(201)]) assertThrows(() => parseDirect({ ...input, keyword }), DirectError);
+  assertEquals(parseDirect({ ...input, keyword: 'ک'.repeat(200) }).keyword.length, 200);
+});
 Deno.test('Persian Arabic international and spaced phone numbers normalize to Iranian mobile', () => {
   for (const number of ['۰۹۱۲۳۴۵۶۷۸۹', '٠٩١٢٣٤٥٦٧٨٩', '+98 912 345 6789', '00989123456789', '9123456789']) assertEquals(directPhone(number), '09123456789');
   assertEquals(directPhone('02112345678'), null);
