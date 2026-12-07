@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import { ExchangeQuote, fetchFreshExchangeQuote, validTomanRate, quoteIsFresh, RATE_CACHE_MS } from '../../supabase/functions/_shared/exchange-rate-policy';
+import { ExchangeQuote, fetchFreshExchangeQuote, validTomanRate, quoteIsFresh, RATE_CACHE_MS, storedDollarPrice } from '../../supabase/functions/_shared/exchange-rate-policy';
 
 export class TetherlandService {
   private static cache: ExchangeQuote | null = null;
@@ -41,6 +41,11 @@ export class TetherlandService {
   static async convertUSDToIRR(usdAmount: number): Promise<number> {
     const rate = await this.getUSDTToIRRRate();
     return usdAmount * rate;
+  }
+
+  /** Use the stored Toman/USD ratio when no provider or saved rate can be reached. */
+  static storedDollarPrice(usdAmount: number, course: { price?: number; usd_price?: number }): number {
+    return storedDollarPrice(usdAmount, course);
   }
 
   /**

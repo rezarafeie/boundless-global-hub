@@ -4,7 +4,7 @@ import { verifiedRafieipayPayment } from './rafieipay-verification-policy.ts';
 
 export async function reconcileRafieipayEnrollment(db: SupabaseClient, enrollmentId: string, enrollmentType: 'course' | 'test') {
   const table = enrollmentType === 'test' ? 'test_enrollments' : 'enrollments';
-  const selection = enrollmentType === 'test' ? '*, tests(title,slug)' : '*, courses(*), chat_users:chat_user_id(*)';
+  const selection: string = enrollmentType === 'test' ? '*, tests(title,slug)' : '*, courses(*), chat_users:chat_user_id(*)';
   const { data: enrollment, error } = await db.from(table).select(selection).eq('id', enrollmentId).single();
   if (error || !enrollment) throw new Error('ثبت‌نام یافت نشد');
   const course = enrollmentType === 'test' ? enrollment.tests : enrollment.courses;

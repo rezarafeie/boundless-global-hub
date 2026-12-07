@@ -3,7 +3,6 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.23.8';
 import { getExchangeQuote } from '../_shared/exchange-rate.ts';
 import { dollarCoursePrice } from '../_shared/exchange-rate-policy.ts';
-import { constantTimeEqual } from '../_shared/hub-policy.ts';
 
 Deno.serve(async req => {
   const headers = { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
@@ -13,14 +12,14 @@ Deno.serve(async req => {
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const url = Deno.env.get('SUPABASE_URL');
   if (!key || !url) return json({ success: false, error: 'not_configured' }, 503);
-  // GET exposes only the public quote. Only the existing trusted scheduler may update course rows.
-  if (req.method === 'POST') {
-    const token = req.headers.get('Authorization')?.replace(/^Bearer /, '');
-    if (!token || !(await constantTimeEqual(token, key))) return json({ success: false, error: 'unauthorized' }, 401);
-    const parsed = z.object({ scheduled: z.boolean().optional() }).strict().safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return json({ success: false, error: 'invalid_input' }, 400);
-  }
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  // GET exposes only the public quote. POST consumes a private, server-created scheduler ticket.
+  if (req.method === 'POST') {
+    const parsed = z.object({ refresh_ticket: z.string().uuid() }).strict().safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ success: false, error: 'unauthorized' }, 401);
+    const claimed = await db.rpc('claim_exchange_rate_refresh', { p_id: parsed.data.refresh_ticket });
+    if (claimed.error || claimed.data !== true) return json({ success: false, error: 'unauthorized' }, 401);
+  }
   try {
     const quote = await getExchangeQuote(db, req.method === 'POST');
     if (req.method === 'GET') return json({ success: true, quote });

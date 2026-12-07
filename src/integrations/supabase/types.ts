@@ -5052,6 +5052,28 @@ export type Database = {
           },
         ]
       }
+      exchange_rate_refresh_jobs: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       gmail_credentials: {
         Row: {
           access_token: string
@@ -10960,6 +10982,7 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_exchange_rate_refresh: { Args: { p_id: string }; Returns: boolean }
       claim_social_enrollment_event: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -11097,6 +11120,10 @@ export type Database = {
           p_enrollment_id: string
         }
         Returns: boolean
+      }
+      enqueue_exchange_rate_refresh: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       enrollment_sms_candidates: {
         Args: Record<PropertyKey, never>

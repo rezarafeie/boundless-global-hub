@@ -225,7 +225,7 @@ const Enroll: React.FC = () => {
       setSalePrice(rialAmount);
     } catch (error) {
       console.error('Error fetching sale exchange rate:', error);
-      setSalePrice(course?.sale_price || null);
+      setSalePrice(course ? TetherlandService.storedDollarPrice(salePriceUSD, course) : null);
     }
   };
 
@@ -235,7 +235,7 @@ const Enroll: React.FC = () => {
       setPrelaunchPrice(rialAmount);
     } catch (error) {
       console.error('Error fetching pre-launch exchange rate:', error);
-      setPrelaunchPrice((course as any)?.pre_launch_price || null);
+      setPrelaunchPrice(course ? TetherlandService.storedDollarPrice(prelaunchPriceUSD, course) : null);
     }
   };
 

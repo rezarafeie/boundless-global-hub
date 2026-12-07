@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { dollarCoursePrice, fetchFreshExchangeQuote, parseExchangeQuote } from '../_shared/exchange-rate-policy.ts';
+import { dollarCoursePrice, fetchFreshExchangeQuote, parseExchangeQuote, storedDollarPrice } from '../_shared/exchange-rate-policy.ts';
 import { getExchangeQuote } from '../_shared/exchange-rate.ts';
 
 const now = Date.parse('2026-12-07T12:30:00Z');
@@ -69,4 +69,9 @@ Deno.test('fresh persistent cache suppresses extra provider requests', async () 
   const saved = { rate_toman: 300841, currency: 'USDT', source: 'nerkhara-usdt', observed_at: timestamp, fetched_at: timestamp };
   const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: saved }) }) }) }) };
   assertEquals((await getExchangeQuote(db)).rate_toman, 300841);
+});
+Deno.test('complete outage preserves saved Toman pricing and applies dollar sale proportionally', () => {
+  assertEquals(storedDollarPrice(100, { price: 30000000, usd_price: 100 }), 30000000);
+  assertEquals(storedDollarPrice(50, { price: 30000000, usd_price: 100 }), 15000000);
+  assertEquals(storedDollarPrice(0, { price: 30000000, usd_price: 100 }), 0);
 });

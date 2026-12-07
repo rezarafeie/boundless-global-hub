@@ -163,15 +163,7 @@ const Index = () => {
     fetchCourses();
   }, []);
 
-  const formatPrice = (price: number, isUSD: boolean = false) => {
-    if (isUSD) {
-      // Fallback to approximate conversion for synchronous display
-      const irrPrice = price * 60000;
-      return new Intl.NumberFormat('fa-IR').format(irrPrice) + ' تومان';
-    } else {
-      return new Intl.NumberFormat('fa-IR').format(price) + ' تومان';
-    }
-  };
+  const formatPrice = (price: number) => new Intl.NumberFormat('fa-IR').format(price) + ' تومان';
 
   // Component for course cards with price conversion
   const CourseCardWithPrice = ({ course, currentPrice, isOnSale, isOnPrelaunch, isBlackFriday, color }: any) => {
@@ -191,19 +183,19 @@ const Index = () => {
             }
           } catch (error) {
             console.error('Failed to convert USD to IRR:', error);
-            // Fallback to approximate conversion
-            const irrPrice = currentPrice * 60000;
+            // Preserve the last saved Toman/USD ratio, never invent an approximate rate.
+            const irrPrice = TetherlandService.storedDollarPrice(currentPrice, course);
             setDisplayPrice(new Intl.NumberFormat('fa-IR').format(irrPrice) + ' تومان');
             
             if (isOnSale || isOnPrelaunch) {
-              const originalIrrPrice = course.use_dollar_price ? course.usd_price * 60000 : course.price;
+              const originalIrrPrice = course.price;
               setOriginalPrice(new Intl.NumberFormat('fa-IR').format(originalIrrPrice) + ' تومان');
             }
           }
         } else {
-          setDisplayPrice(formatPrice(currentPrice, false));
+          setDisplayPrice(formatPrice(currentPrice));
           if (isOnSale || isOnPrelaunch) {
-            setOriginalPrice(formatPrice(course.price, false));
+            setOriginalPrice(formatPrice(course.price));
           }
         }
       };

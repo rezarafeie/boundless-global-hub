@@ -53,3 +53,8 @@ export const dollarCoursePrice = (usd: number, rateToman: number) => {
   if (!Number.isFinite(usd) || usd < 0 || !validTomanRate(rateToman)) throw new Error('invalid_price');
   return Math.round(usd * rateToman);
 };
+export function storedDollarPrice(usd: number, course: { price?: number; usd_price?: number }) {
+  const stored = Number(course.price) || 0;
+  const baseUsd = Number(course.usd_price);
+  return Number.isFinite(baseUsd) && baseUsd > 0 ? Math.round(usd * stored / baseUsd) : stored;
+}

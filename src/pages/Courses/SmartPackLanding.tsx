@@ -145,9 +145,11 @@ const SmartPackLanding = () => {
         }
       } catch (error) {
         console.error('Error converting USD to IRR:', error);
-        // Fallback to showing USD prices as IRR
+        // Preserve stored Toman/USD ratio, never show a dollar amount as Toman.
         setOriginalRialPrice(course.price);
-        setFinalRialPrice(isSaleActive ? course.sale_price : course.price);
+        const storedSale = isSaleActive ? TetherlandService.storedDollarPrice(course.sale_price, course) : null;
+        setSalePrice(storedSale);
+        setFinalRialPrice(storedSale ?? course.price);
       }
     } else {
       // Course uses IRR pricing
