@@ -147,3 +147,8 @@
 - [x] Add admin keyword/course report with accurate uncapped aggregates and hour/day/week/month/custom Tehran filters
 - [x] Verify 14 Deno tests, rollback SQL regression (1002 requests, replay, first attribution and exclusive end), desktop/mobile fixture report, deployment and unauthenticated 403; no test data remains
 - [ ] Verify a real keyword-bearing submission from Direct and the signed-in social settings page (requires the user's Direct flow and admin session; external Supabase cannot mint a preview session)
+
+## Free-market exchange-rate recovery
+- [ ] Verify live open providers, Toman units and timestamp freshness
+- [ ] Share validated fallback and persistent last-good rates across browser, hourly updater and payment FX
+- [ ] Test outages, stale/invalid responses, units and real current course prices
