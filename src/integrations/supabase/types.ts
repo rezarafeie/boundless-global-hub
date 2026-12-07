@@ -6723,6 +6723,40 @@ export type Database = {
           },
         ]
       }
+      public_exchange_rates: {
+        Row: {
+          created_at: string
+          currency: string
+          fetched_at: string
+          key: string
+          observed_at: string
+          rate_toman: number
+          source: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency: string
+          fetched_at: string
+          key: string
+          observed_at: string
+          rate_toman: number
+          source: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          fetched_at?: string
+          key?: string
+          observed_at?: string
+          rate_toman?: number
+          source?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       rafiei_meet_settings: {
         Row: {
           description: string | null
@@ -11568,6 +11602,16 @@ export type Database = {
           p_session_token: string
         }
         Returns: number
+      }
+      save_public_exchange_rate: {
+        Args: {
+          p_currency: string
+          p_fetched_at: string
+          p_observed_at: string
+          p_rate: number
+          p_source: string
+        }
+        Returns: undefined
       }
       search_users: {
         Args: { search_term: string }

@@ -1,80 +1,42 @@
-interface TetherlandResponse {
-  data: {
-    currencies: {
-      USDT: {
-        price: number;
-      };
-    };
-  };
-}
+import { supabase } from '@/integrations/supabase/client';
+import { ExchangeQuote, fetchFreshExchangeQuote, validTomanRate, quoteIsFresh, RATE_CACHE_MS } from '../../supabase/functions/_shared/exchange-rate-policy';
 
 export class TetherlandService {
-  private static readonly API_URL = 'https://api.tetherland.com/currencies';
-  private static cache: { rate: number; timestamp: number } | null = null;
-  private static readonly CACHE_DURATION = 10 * 60 * 1000; // 10 minutes, persisted across reloads
-  private static readonly STORAGE_KEY = 'tetherland_usdt_rate_v1';
+  private static cache: ExchangeQuote | null = null;
+  private static inFlight: Promise<ExchangeQuote> | null = null;
 
   /**
-   * Fetch the latest USDT to IRR exchange rate
+   * Legacy method name retained for callers: returns Toman (IRT), never Rial.
    */
   static async getUSDTToIRRRate(): Promise<number> {
-    // Restore persisted cache so page refreshes don't refetch the rate
-    if (!this.cache && typeof localStorage !== 'undefined') {
-      try {
-        const raw = localStorage.getItem(this.STORAGE_KEY);
-        if (raw) {
-          const c = JSON.parse(raw);
-          if (typeof c?.rate === 'number' && typeof c?.timestamp === 'number') this.cache = c;
-        }
-      } catch { /* ignore */ }
-    }
-    // Check cache first
-    if (this.cache && Date.now() - this.cache.timestamp < this.CACHE_DURATION) {
-      return this.cache.rate;
-    }
+    return (await this.getRateSnapshot()).rate_toman;
+  }
 
+  static async getRateSnapshot(): Promise<ExchangeQuote> {
+    if (this.cache && quoteIsFresh(this.cache) && Date.now() - Date.parse(this.cache.fetched_at) < RATE_CACHE_MS) return this.cache;
+    if (!this.inFlight) this.inFlight = this.loadQuote().then(quote => { this.cache = quote; return quote; }).finally(() => { this.inFlight = null; });
+    return this.inFlight;
+  }
+
+  private static async loadQuote(): Promise<ExchangeQuote> {
     try {
-      const response = await fetch(this.API_URL, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      const { data, error } = await supabase.functions.invoke('update-dollar-prices', { method: 'GET', timeout: 12000 });
+      if (error || !validTomanRate(data?.quote?.rate_toman)) throw new Error('rate_service_unavailable');
+      if (!data.quote.stale && !quoteIsFresh(data.quote)) throw new Error('invalid_rate_timestamp');
+      return data.quote;
+    } catch {
+      try { return await fetchFreshExchangeQuote(); }
+      catch {
+        if (this.cache) return { ...this.cache, stale: true };
+        const { data } = await supabase.from('public_exchange_rates').select('rate_toman,currency,source,observed_at,fetched_at').eq('key', 'usdt_toman').maybeSingle();
+        if (data && validTomanRate(Number(data.rate_toman))) return { ...data, rate_toman: Number(data.rate_toman), currency: data.currency as 'USDT' | 'USD', stale: true };
+        throw new Error('نرخ معتبر در دسترس نیست؛ قیمت ذخیره‌شدهٔ دوره حفظ می‌شود.');
       }
-
-      const data: TetherlandResponse = await response.json();
-      const rate = data.data.currencies.USDT.price;
-
-      if (!rate || typeof rate !== 'number') {
-        throw new Error('Invalid rate received from API');
-      }
-
-      // Update cache
-      this.cache = {
-        rate,
-        timestamp: Date.now(),
-      };
-      try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.cache)); } catch { /* ignore */ }
-
-      return rate;
-    } catch (error) {
-      console.error('Failed to fetch USDT to IRR rate:', error);
-      
-      // Return cached rate if available, otherwise throw
-      if (this.cache) {
-        console.warn('Using cached exchange rate due to API error');
-        return this.cache.rate;
-      }
-      
-      throw new Error('Failed to fetch exchange rate and no cached rate available');
     }
   }
 
   /**
-   * Convert USD to IRR using the latest exchange rate
+   * Convert USD to Toman; compatibility name retained to avoid changing checkout contracts.
    */
   static async convertUSDToIRR(usdAmount: number): Promise<number> {
     const rate = await this.getUSDTToIRRRate();

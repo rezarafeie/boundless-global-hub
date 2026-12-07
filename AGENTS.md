@@ -11,6 +11,7 @@
 - Hub linking ignores phone-only duplicate rows only when they have no email, Hub binding or verified identity proof; email, bound-owner and proven-phone conflicts remain blocking, and duplicate history is never transferred.
 
 - Rafiei Pay callbacks and reconciliation use the stored payment ID, provider-verified order identity and exact Toman amount; the saved enrollment is reread before success and reused for lifecycle notifications, so callback routing or outages cannot confirm another order or mark pending payments failed.
+- Free-market FX uses the pure shared exchange-rate policy for browser/server units, timestamp validation and provider fallback; last-good quotes persist in a public-read/service-write table, stale quotes never become fresh payment FX, and only the trusted existing scheduler may mutate dollar course prices.
 
 - Bot home menus use the common account actions for every role; a shared policy maps privileged reply-keyboard text to existing guarded callback handlers, and form listing requires explicit show_in_bot opt-in so web forms and direct links remain unaffected.
 

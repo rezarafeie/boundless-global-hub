@@ -1,6 +1,7 @@
 // Helper for Rafiei Pay (pay.rafiei.co) HMAC-signed API calls.
 // All amounts sent in Toman (amount_toman).
 import { supabase } from "./supabase.ts";
+import { getExchangeQuote } from './exchange-rate.ts';
 
 const RAFIEIPAY_BASE = (Deno.env.get("RAFIEIPAY_URL") || "https://buicdtvcecydwzornodw.supabase.co").replace(/\/+$/, "");
 export const RAFIEIPAY_API_KEY = Deno.env.get("RAFIEIPAY_API_KEY") ||
@@ -31,36 +32,12 @@ async function sign(ts: string, rawBody: string, secret: string): Promise<string
 }
 
 /**
- * Fresh USD -> Toman rate (no caching): Rafiei Pay needs per-payment FX for crypto.
- * Source: Tetherland USDT price (Toman). Returns null when unavailable.
+ * Fresh USD -> Toman rate (shared ten-minute cache): Rafiei Pay needs verified FX for crypto.
+ * Shared fresh free-market quote (Toman). Never uses stale last-good FX for a new payment.
  */
 export async function fetchUsdTomanRate(): Promise<number | null> {
-  const sources: Array<() => Promise<number | null>> = [
-    async () => {
-      const res = await fetch("https://api.tetherland.com/currencies", { headers: { Accept: "application/json" } });
-      if (!res.ok) return null;
-      const j = await res.json();
-      const v = Number(j?.data?.currencies?.USDT?.price);
-      return Number.isFinite(v) && v > 0 ? v : null;
-    },
-    async () => {
-      const res = await fetch("https://api.nobitex.ir/v2/orderbook/USDTIRT", { headers: { Accept: "application/json" } });
-      if (!res.ok) return null;
-      const j = await res.json();
-      const v = Number(j?.lastTradePrice);
-      return Number.isFinite(v) && v > 0 ? v : null;
-    },
-  ];
-  for (const src of sources) {
-    try {
-      const v = await src();
-      if (v) return v;
-    } catch (e) {
-      console.error("[rafieipay] fx source failed", e);
-    }
-  }
-  console.error("[rafieipay] unable to fetch USD rate");
-  return null;
+  try { return (await getExchangeQuote(supabase, true)).rate_toman; }
+  catch { console.warn('[rafieipay] fresh free-market FX unavailable'); return null; }
 }
 
 /**
