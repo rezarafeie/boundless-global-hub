@@ -143,6 +143,7 @@
 - [ ] Live Telegram reply round-trip test (needs a real linked account)
 
 ## Direct keyword attribution
-- [ ] Accept and persist optional keywords without altering enrollment or retry behavior
-- [ ] Add admin keyword/course report with accurate uncapped aggregates
-- [ ] Test validation, attribution preservation, report counts and deployment
+- [x] Accept and persist optional keywords without altering enrollment or retry behavior
+- [x] Add admin keyword/course report with accurate uncapped aggregates and hour/day/week/month/custom Tehran filters
+- [x] Verify 14 Deno tests, rollback SQL regression (1002 requests, replay, first attribution and exclusive end), desktop/mobile fixture report, deployment and unauthenticated 403; no test data remains
+- [ ] Verify a real keyword-bearing submission from Direct and the signed-in social settings page (requires the user's Direct flow and admin session; external Supabase cannot mint a preview session)
