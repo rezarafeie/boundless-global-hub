@@ -141,3 +141,8 @@
 - [x] Messenger redesign (Telegram-like) + RTL/dark/tap-menu/input fixes
 - [x] Messenger <-> Telegram two-way sync (private, support, group mentions/replies)
 - [ ] Live Telegram reply round-trip test (needs a real linked account)
+
+## Direct keyword attribution
+- [ ] Accept and persist optional keywords without altering enrollment or retry behavior
+- [ ] Add admin keyword/course report with accurate uncapped aggregates
+- [ ] Test validation, attribution preservation, report counts and deployment
