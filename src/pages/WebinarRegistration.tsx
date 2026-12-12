@@ -153,7 +153,9 @@ const WebinarRegistration: React.FC = () => {
         description: "ثبت‌نام شما با موفقیت انجام شد",
       });
 
-      // Send webhook directly to Make.com
+      supabase.functions.invoke('telegram-notify', { body: { type: 'webinar_registration', webinar_id: webinar.id, mobile_number: normalizedPhone } }).catch(() => {});
+
+      // Send webhook directly to Make.com (kept in parallel until retired)
       try {
         const webhookUrl = 'https://hook.us1.make.com/v8w9f6i37sca42qt1g1mwng1dt1xh616';
         const webhookPayload = {

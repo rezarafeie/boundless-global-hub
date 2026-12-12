@@ -241,6 +241,51 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
     };
   }
 
+  if (type === 'smart_test_outcome' || type === 'webinar_registration') {
+    const staffQ = await supabase
+      .from('chat_users')
+      .select(`id, ${BOT_COLS}, role, is_messenger_admin`)
+      .or(HAS_BOT_CHAT)
+      .or('is_messenger_admin.eq.true,role.eq.admin,role.eq.sales_manager');
+    const targets = targetsFrom(staffQ.data ?? []);
+    if (!targets.length) return null;
+    if (type === 'smart_test_outcome') {
+      const id = String(data.submission_id ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+      const { data: sub } = await supabase
+        .from('boundless_smart_test_submissions')
+        .select('id, full_name, phone, email, interest, mindset, outcome, created_at')
+        .eq('id', id).maybeSingle();
+      if (!sub || !sub.outcome || sub.outcome === 'in_progress') return null;
+      const text = [
+        `🧠 <b>نتیجه تست هوشمند بدون مرز</b>`, ``,
+        `👤 ${escapeHtml(sub.full_name ?? '-')}`,
+        `📞 ${escapeHtml(sub.phone ?? '-')}`,
+        sub.email ? `✉️ ${escapeHtml(sub.email)}` : '',
+        sub.interest ? `🎯 علاقه: ${escapeHtml(String(sub.interest))}` : '',
+        sub.mindset ? `💡 ذهنیت: ${escapeHtml(String(sub.mindset))}` : '',
+        `📊 نتیجه: ${escapeHtml(String(sub.outcome))}`,
+        `🕐 ${formatTehran(sub.created_at)}`,
+      ].filter(Boolean).join('\n');
+      return { targets, text, dedupe_key: `smart:${id}:${sub.outcome}` };
+    }
+    const wid = String(data.webinar_id ?? '');
+    const phone = String(data.mobile_number ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(wid) || !/^\+?\d{8,15}$/.test(phone)) return null;
+    const { data: reg } = await supabase
+      .from('webinar_registrations')
+      .select('id, created_at').eq('webinar_id', wid).eq('mobile_number', phone).limit(1).maybeSingle();
+    if (!reg) return null;
+    const { data: w } = await supabase.from('webinar_entries').select('title').eq('id', wid).maybeSingle();
+    const text = [
+      `🎥 <b>ثبت‌نام وبینار</b>`, ``,
+      `📺 ${escapeHtml(w?.title ?? '-')}`,
+      `📞 ${escapeHtml(phone)}`,
+      `🕐 ${formatTehran(reg.created_at)}`,
+    ].join('\n');
+    return { targets, text, dedupe_key: `webinar:${reg.id}` };
+  }
+
   if (type === 'enrollment_event') {
     const { enrollment_id, event } = data;
     const labels: Record<string, string> = {

@@ -176,6 +176,7 @@ export const SmartTestRunner: React.FC = () => {
         }
       }
       sendWebhook({ event: 'outcome', submission_id: id, ...payload });
+      if (id) supabase.functions.invoke('telegram-notify', { body: { type: 'smart_test_outcome', submission_id: id } }).catch(() => {});
       return id;
     } catch (e) {
       console.error('persist outcome failed', e);
