@@ -148,6 +148,12 @@
 - [x] Verify 14 Deno tests, rollback SQL regression (1002 requests, replay, first attribution and exclusive end), desktop/mobile fixture report, deployment and unauthenticated 403; no test data remains
 - [ ] Verify a real keyword-bearing submission from Direct and the signed-in social settings page (requires the user's Direct flow and admin session; external Supabase cannot mint a preview session)
 
+## Gmail enrollment delivery
+- [x] Route enrollment email through the connected academy Gmail connector with complete MIME text/HTML alternatives
+- [x] Improve the prior enrollment template for light/dark mode and include real course access, support activation, Telegram channel, license and support links when available
+- [x] Verify seven focused Gmail/template tests, mobile light/dark rendering, deployed delivery to the user's test address, Gmail sent-message readback and clean preview build; Make remains unchanged
+- [ ] Confirm recipient Inbox versus Spam placement from the delivered sample (requires the recipient's mailbox view)
+
 ## Free-market exchange-rate recovery
 - [x] Verify NerkhAra USDT/USD and independent PriceToDay free-market USD HTTP JSON, timestamp, units and open CORS from the global sandbox; Iran-network availability cannot be verified here
 - [x] Share validated fallback and persistent last-good rates across browser, hourly updater and payment FX; preserve hourly schedule with single-use private refresh tickets
