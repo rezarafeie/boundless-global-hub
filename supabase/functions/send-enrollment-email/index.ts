@@ -175,7 +175,6 @@ serve(async (req) => {
 const SENDER_NAME = 'آکادمی رفیعی';
 const SENDER_EMAIL = 'academyrafeie@gmail.com';
 const BOUNDLESS_TASTE_ID = 'b97c19b7-98d3-4891-b00f-93bfb7711487';
-const LOGO_URL = 'https://rafieiacademy.lovable.app/lovable-uploads/e743fe4f-8642-41ec-a4bf-7d749942d8b6.png';
 
 function b64utf8(v: string): string {
   const bytes = new TextEncoder().encode(String(v ?? ''));
@@ -196,7 +195,6 @@ async function gmailSend(accessToken: string, to: string, subject: string, html:
     `Reply-To: ${SENDER_EMAIL}`,
     `Subject: ${mimeHeader(subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${crypto.randomUUID()}@rafiei.co>`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
     '',
@@ -224,22 +222,26 @@ async function gmailSend(accessToken: string, to: string, subject: string, html:
 }
 
 function layout(title: string, inner: string) {
-  return `<!DOCTYPE html><html dir="rtl" lang="fa"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
-<body style="margin:0;padding:0;background:#f4f4f5;font-family:Tahoma,Vazirmatn,Arial,sans-serif;direction:rtl;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:24px 12px;"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7;">
-<tr><td style="background:#0a0a0a;padding:28px 24px;text-align:center;">
-<img src="${LOGO_URL}" alt="آکادمی رفیعی" height="40" style="display:inline-block;height:40px;width:auto;">
-<div style="color:#ffffff;font-size:15px;margin-top:10px;letter-spacing:.3px;">آکادمی رفیعی</div>
-</td></tr>
-<tr><td style="padding:28px 24px;color:#18181b;font-size:15px;line-height:1.9;text-align:right;">${inner}</td></tr>
-<tr><td style="padding:18px 24px;border-top:1px solid #f0f0f0;color:#71717a;font-size:12px;line-height:1.8;text-align:center;">
-پشتیبانی: <a href="https://t.me/AcademyRafiei" style="color:#0a0a0a;">@AcademyRafiei</a> · <a href="https://academy.rafiei.co" style="color:#0a0a0a;">academy.rafiei.co</a>
+  return `<!DOCTYPE html><html dir="rtl" lang="fa"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;font-family:Tahoma,Arial,sans-serif;direction:rtl;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<tr><td style="padding:0 0 18px;text-align:right;font-size:16px;font-weight:bold;letter-spacing:.2px;">آکادمی رفیعی</td></tr>
+<tr><td style="padding:22px 0;border-top:2px solid #111111;font-size:15px;line-height:2;text-align:right;">${inner}</td></tr>
+<tr><td style="padding:16px 0 0;border-top:1px solid #dddddd;color:#777777;font-size:12px;line-height:1.9;text-align:right;">
+پشتیبانی در تلگرام: <a href="https://t.me/AcademyRafiei" style="color:#555555;">AcademyRafiei</a><br>
+این ایمیل به دلیل ثبت‌نام شما در آکادمی رفیعی ارسال شده است.
 </td></tr></table></td></tr></table></body></html>`;
 }
 
 function row(label: string, value: string) {
-  return `<tr><td style="padding:8px 0;color:#71717a;font-size:13px;width:38%;">${esc(label)}</td><td style="padding:8px 0;color:#18181b;font-size:14px;font-weight:bold;">${esc(value)}</td></tr>`;
+  return `<tr><td style="padding:6px 0;color:#777777;font-size:13px;width:34%;vertical-align:top;">${esc(label)}</td><td style="padding:6px 0;font-size:14px;font-weight:bold;">${esc(value)}</td></tr>`;
+}
+
+function phoneText(p: unknown) {
+  const d = String(p ?? '').replace(/\D/g, '');
+  if (!d) return '-';
+  return /^9\d{9}$/.test(d) ? `0${d}` : d;
 }
 
 function amountText(e: any) {
@@ -252,13 +254,13 @@ async function sendUserEmail(enrollment: any, accessToken: string) {
   const title = course?.title || 'دوره';
   const cta = course?.redirect_url || 'https://academy.rafiei.co/dashboard';
   const license = enrollment.spotplayer_license_key
-    ? `<div style="margin:18px 0;padding:14px;border-radius:10px;background:#f4f4f5;font-size:13px;">کلید لایسنس: <code style="direction:ltr;display:inline-block;">${esc(enrollment.spotplayer_license_key)}</code></div>` : '';
-  const inner = `<h1 style="margin:0 0 12px;font-size:20px;">${esc(enrollment.full_name || 'دوست')} عزیز، ثبت‌نام شما تایید شد</h1>
-<p style="margin:0 0 18px;color:#3f3f46;">به دوره <strong>${esc(title)}</strong> خوش آمدید. از همین حالا می‌توانید آموزش را شروع کنید.</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #f0f0f0;border-bottom:1px solid #f0f0f0;margin:0 0 20px;">
-${row('دوره', title)}${row('شماره تماس', enrollment.phone || '-')}${row('مبلغ', amountText(enrollment))}${row('تاریخ', new Date(enrollment.created_at).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' }))}
+    ? `<div style="margin:18px 0;padding:14px;border-radius:10px;border:1px solid #dddddd;font-size:13px;">کلید لایسنس: <code style="direction:ltr;display:inline-block;">${esc(enrollment.spotplayer_license_key)}</code></div>` : '';
+  const inner = `<h1 style="margin:0 0 10px;font-size:19px;line-height:1.7;">${esc(enrollment.full_name || 'دوست')} عزیز، ثبت‌نام شما تایید شد</h1>
+<p style="margin:0 0 18px;">به <strong>${esc(title)}</strong> خوش آمدید. از همین حالا می‌توانید آموزش را شروع کنید.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">
+${row('دوره', title)}${row('شماره تماس', phoneText(enrollment.phone))}${row('مبلغ', amountText(enrollment))}${row('تاریخ', new Date(enrollment.created_at).toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' }))}
 </table>${license}
-<div style="text-align:center;margin:24px 0 6px;"><a href="${esc(cta)}" style="display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;padding:13px 32px;border-radius:10px;font-weight:bold;">شروع آموزش</a></div>`;
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#111111;border-radius:8px;"><a href="${esc(cta)}" style="display:inline-block;color:#ffffff;text-decoration:none;padding:12px 28px;font-weight:bold;font-size:14px;">شروع آموزش</a></td></tr></table>`;
   const text = `${enrollment.full_name || ''} عزیز، ثبت‌نام شما در «${title}» تایید شد.\nمبلغ: ${amountText(enrollment)}\nشروع آموزش: ${cta}\n\nآکادمی رفیعی - academy.rafiei.co`;
   const subject = `ثبت‌نام شما در ${title} تایید شد`;
   const out = await gmailSend(accessToken, enrollment.email, subject, layout(subject, inner), text);
@@ -274,7 +276,7 @@ async function sendAdminEmail(enrollment: any, adminEmail: string, accessToken: 
     : `ثبت‌نام جدید: ${enrollment.full_name ?? ''} - ${title}`;
   const inner = `<h1 style="margin:0 0 16px;font-size:18px;">ثبت‌نام جدید</h1>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${row('نام', enrollment.full_name || '-')}${row('ایمیل', enrollment.email || '-')}${row('تلفن', enrollment.phone || '-')}${row('دوره', title)}${row('مبلغ', amountText(enrollment))}${row('وضعیت پرداخت', getPaymentStatusText(enrollment.payment_status))}${row('تاریخ', new Date(enrollment.created_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }))}
+${row('نام', enrollment.full_name || '-')}${row('ایمیل', enrollment.email || '-')}${row('تلفن', phoneText(enrollment.phone))}${row('دوره', title)}${row('مبلغ', amountText(enrollment))}${row('وضعیت پرداخت', getPaymentStatusText(enrollment.payment_status))}${row('تاریخ', new Date(enrollment.created_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }))}
 </table>`;
   const text = `ثبت‌نام جدید\nنام: ${enrollment.full_name}\nایمیل: ${enrollment.email}\nتلفن: ${enrollment.phone}\nدوره: ${title}\nمبلغ: ${amountText(enrollment)}`;
   const out = await gmailSend(accessToken, adminEmail, subject, layout(subject, inner), text);
