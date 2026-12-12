@@ -4,6 +4,7 @@
 //  - GET (cron)                   -> process pending queue (retry failures)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { sendMessage, sendPhoto, escapeHtml, formatTehran } from '../_shared/telegram.ts';
+import { tgCall } from '../_shared/telegram.ts';
 import { resolveBotTarget, runWithChannel, type Channel } from '../_shared/channel.ts';
 
 type BotTarget = { chatId: number; channel: Channel };
@@ -35,6 +36,47 @@ const supabase = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
 );
 
+
+const START_COURSE_ID = '287b51a8-a93b-4334-91ef-a5d3bf97fc3d';
+const CH_ORDERS = '@allordersnotification';
+const CH_START = '@strtordrs';
+const CH_CONSULT = '@rafieiacademyconsulting';
+const CH_SMART = '@bndlstest';
+const CONSULT_SHEET_ID = '1RUnb_cEQLJVzT0XPVSglNfJ7wKpnLTOF1GoHth6XMiw';
+const CONSULT_SHEET_TAB = 'صف مشاوره';
+
+const channelIdCache = new Map<string, number>();
+async function resolveChannel(username: string): Promise<number | null> {
+  if (channelIdCache.has(username)) return channelIdCache.get(username)!;
+  const res: any = await runWithChannel('telegram', () => tgCall('getChat', { chat_id: username }));
+  const id = res?.ok ? Number(res.result?.id) : NaN;
+  if (!Number.isFinite(id)) { console.error('channel resolve failed', username, JSON.stringify(res)); return null; }
+  channelIdCache.set(username, id);
+  return id;
+}
+
+async function appendConsultationSheet(bookingId: string) {
+  const lovableKey = Deno.env.get('LOVABLE_API_KEY');
+  const sheetsKey = Deno.env.get('GOOGLE_SHEETS_API_KEY');
+  if (!lovableKey || !sheetsKey) { console.error('sheets keys missing'); return; }
+  const { data: b } = await supabase
+    .from('consultation_bookings')
+    .select('full_name, phone, user_id, email, status, description, consultation_type, consultation_slots(date, start_time)')
+    .eq('id', bookingId).maybeSingle();
+  if (!b) return;
+  const slot: any = (b as any).consultation_slots;
+  const row = [b.full_name ?? '', b.phone ?? '', b.user_id ?? '', b.email ?? '', '',
+    slot?.date ?? '', slot?.start_time ? String(slot.start_time).slice(0, 5) : '', b.status ?? 'pending',
+    b.description ?? '', '', '', b.consultation_type ?? ''];
+  const range = `'${CONSULT_SHEET_TAB}'!A:L`;
+  const res = await fetch(`https://connector-gateway.lovable.dev/google_sheets/v4/spreadsheets/${CONSULT_SHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${lovableKey}`, 'X-Connection-Api-Key': sheetsKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: [row] }),
+  });
+  if (!res.ok) console.error(`sheet append failed [${res.status}]: ${await res.text()}`);
+}
+
 async function getSettings() {
   const { data } = await supabase
     .from('admin_settings')
@@ -55,6 +97,7 @@ interface BuiltMessage {
   keyboard?: any[][];
   photo_url?: string;
   dedupe_key?: string;
+  channels?: string[]; // public channel usernames; replace staff DMs when set
 }
 
 // Build the message for a given notification type
@@ -115,9 +158,6 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
       .or(HAS_BOT_CHAT)
       .or('is_messenger_admin.eq.true,role.eq.admin,role.eq.sales_manager');
 
-    const targets = targetsFrom(recipients ?? []);
-    if (!targets.length) return null;
-
     const text = [
       `📅 <b>رزرو مشاوره جدید</b>`,
       ``,
@@ -128,7 +168,7 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
       `🕐 ${formatTehran(booking.created_at)}`,
     ].filter(Boolean).join('\n');
 
-    return { targets, text };
+    return { targets: [], channels: [CH_CONSULT], text, dedupe_key: `consult:${booking_id}` };
   }
 
   if (type === 'daily_summary') {
@@ -267,7 +307,7 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
         `📊 نتیجه: ${escapeHtml(String(sub.outcome))}`,
         `🕐 ${formatTehran(sub.created_at)}`,
       ].filter(Boolean).join('\n');
-      return { targets, text, dedupe_key: `smart:${id}:${sub.outcome}` };
+      return { targets: [], channels: [CH_SMART], text, dedupe_key: `smart:${id}:${sub.outcome}` };
     }
     const wid = String(data.webinar_id ?? '');
     const phone = String(data.mobile_number ?? '');
@@ -297,7 +337,7 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
     if (!enrollment_id || !labels[event]) return null;
     const { data: enr } = await supabase
       .from('enrollments')
-      .select('id, full_name, phone, email, payment_amount, payment_method, payment_status, created_at, courses(title)')
+      .select('id, course_id, full_name, phone, email, payment_amount, payment_method, payment_status, created_at, courses(title)')
       .eq('id', enrollment_id)
       .maybeSingle();
     if (!enr) return null;
@@ -320,7 +360,8 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
       `🕐 ${formatTehran(enr.created_at)}`,
     ].filter(Boolean).join('\n');
     return {
-      targets, text, dedupe_key: `${event}:${enrollment_id}`,
+      targets: [], channels: (enr as any).course_id === START_COURSE_ID ? [CH_ORDERS, CH_START] : [CH_ORDERS],
+      text, dedupe_key: `${event}:${enrollment_id}`,
       keyboard: [[{ text: 'مشاهده جزئیات', url: `https://academy.rafiei.co/admin-enrollment-details?id=${enrollment_id}` }]],
     };
   }
@@ -340,6 +381,17 @@ async function enqueueAndSend(type: string, data: any) {
     if ((count ?? 0) > 0) return { skipped: true, duplicate: true };
   }
 
+  if (msg.channels?.length) {
+    const resolved: BotTarget[] = [];
+    for (const u of msg.channels) {
+      const id = await resolveChannel(u);
+      if (id !== null) resolved.push({ chatId: id, channel: 'telegram' });
+    }
+    msg.targets = resolved;
+    if (type === 'consultation_booking' && data.booking_id) {
+      await appendConsultationSheet(String(data.booking_id)).catch((e) => console.error('sheet', e));
+    }
+  }
   for (const target of msg.targets) {
     const chat_id = target.chatId;
     const payload = { dedupe_key: msg.dedupe_key, text: msg.text, keyboard: msg.keyboard, photo_url: msg.photo_url, messenger: target.channel };
