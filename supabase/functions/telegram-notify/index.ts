@@ -54,6 +54,7 @@ interface BuiltMessage {
   text: string;
   keyboard?: any[][];
   photo_url?: string;
+  dedupe_key?: string;
 }
 
 // Build the message for a given notification type
@@ -240,16 +241,63 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
     };
   }
 
+  if (type === 'enrollment_event') {
+    const { enrollment_id, event } = data;
+    const labels: Record<string, string> = {
+      enrollment_created: '🆕 <b>ثبت‌نام جدید</b>',
+      enrollment_paid_successful: '✅ <b>پرداخت موفق ثبت‌نام</b>',
+      enrollment_manual_payment_approved: '✅ <b>پرداخت کارت‌به‌کارت تایید شد</b>',
+      enrollment_manual_payment_rejected: '❌ <b>پرداخت کارت‌به‌کارت رد شد</b>',
+    };
+    if (!enrollment_id || !labels[event]) return null;
+    const { data: enr } = await supabase
+      .from('enrollments')
+      .select('id, full_name, phone, email, payment_amount, payment_method, payment_status, created_at, courses(title)')
+      .eq('id', enrollment_id)
+      .maybeSingle();
+    if (!enr) return null;
+    const { data: staff } = await supabase
+      .from('chat_users')
+      .select(`id, ${BOT_COLS}, role, is_messenger_admin`)
+      .or(HAS_BOT_CHAT)
+      .or('is_messenger_admin.eq.true,role.eq.admin,role.eq.sales_manager');
+    const targets = targetsFrom(staff ?? []);
+    if (!targets.length) return null;
+    const text = [
+      labels[event],
+      ``,
+      `👤 ${escapeHtml(enr.full_name ?? '-')}`,
+      `📞 ${escapeHtml(enr.phone ?? '-')}`,
+      enr.email ? `✉️ ${escapeHtml(enr.email)}` : '',
+      `📚 ${escapeHtml((enr as any).courses?.title ?? '-')}`,
+      `💰 ${Number(enr.payment_amount ?? 0) > 0 ? Number(enr.payment_amount).toLocaleString('fa-IR') + ' تومان' : 'رایگان'}`,
+      enr.payment_method ? `💳 ${escapeHtml(enr.payment_method)}` : '',
+      `🕐 ${formatTehran(enr.created_at)}`,
+    ].filter(Boolean).join('\n');
+    return {
+      targets, text, dedupe_key: `${event}:${enrollment_id}`,
+      keyboard: [[{ text: 'مشاهده جزئیات', url: `https://academy.rafiei.co/admin-enrollment-details?id=${enrollment_id}` }]],
+    };
+  }
+
   return null;
 }
 
 async function enqueueAndSend(type: string, data: any) {
   const msg = await buildMessage(type, data);
   if (!msg) return { skipped: true };
+  if (msg.dedupe_key) {
+    const { count } = await supabase
+      .from('telegram_notification_queue')
+      .select('id', { count: 'exact', head: true })
+      .eq('notification_type', type)
+      .eq('payload->>dedupe_key', msg.dedupe_key);
+    if ((count ?? 0) > 0) return { skipped: true, duplicate: true };
+  }
 
   for (const target of msg.targets) {
     const chat_id = target.chatId;
-    const payload = { text: msg.text, keyboard: msg.keyboard, photo_url: msg.photo_url, messenger: target.channel };
+    const payload = { dedupe_key: msg.dedupe_key, text: msg.text, keyboard: msg.keyboard, photo_url: msg.photo_url, messenger: target.channel };
     const { data: row } = await supabase
       .from('telegram_notification_queue')
       .insert({ chat_id, payload, notification_type: type, status: 'pending' })

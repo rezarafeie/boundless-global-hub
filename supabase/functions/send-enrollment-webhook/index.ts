@@ -53,6 +53,18 @@ serve(async (req) => {
       throw new Error('Invalid webhook request format');
     }
 
+    // Native server notification (runs in parallel with Make until it is retired)
+    const nativeEnrollmentId = finalPayload?.data?.enrollment?.id;
+    if (nativeEnrollmentId && ['enrollment_created','enrollment_paid_successful','enrollment_manual_payment_approved','enrollment_manual_payment_rejected'].includes(finalEventType)) {
+      const nativeTask = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/telegram-notify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}` },
+        body: JSON.stringify({ type: 'enrollment_event', event: finalEventType, enrollment_id: nativeEnrollmentId }),
+      }).catch((e) => console.error('native notify failed', e));
+      // deno-lint-ignore no-explicit-any
+      (globalThis as any).EdgeRuntime?.waitUntil?.(nativeTask);
+    }
+
     // Get active webhook configurations for this event type
     // If payload contains course information, filter by course-specific webhooks
     const courseId = finalPayload?.data?.course?.id;
