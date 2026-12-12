@@ -244,9 +244,9 @@ async function sendUserEmail(enrollment: any, accessToken: string) {
   htmlContent = processConditionalBlocks(htmlContent, templateData);
   textContent = processConditionalBlocks(textContent, templateData);
 
-  const emailContent = `Subject: =?UTF-8?B?${btoa(subject)}?=
+  const emailContent = `Subject: ${mimeHeader(subject)}
 To: ${enrollment.email}
-From: ${template.sender_name} <${template.sender_email}>
+From: ${mimeHeader(SENDER_NAME)} <${template.sender_email}>
 Content-Type: text/html; charset=UTF-8
 
 ${htmlContent}`;
@@ -284,8 +284,9 @@ ${htmlContent}`;
 async function sendDefaultUserEmail(enrollment: any, accessToken: string) {
   const course = enrollment.courses;
   
-  const emailContent = `Subject: =?UTF-8?B?${btoa('تایید ثبت نام در دوره')}?=
+  const emailContent = `Subject: ${mimeHeader('تایید ثبت نام در دوره')}
 To: ${enrollment.email}
+From: ${mimeHeader(SENDER_NAME)} <academyrafeie@gmail.com>
 Content-Type: text/html; charset=UTF-8
 
 <!DOCTYPE html>
@@ -344,11 +345,18 @@ Content-Type: text/html; charset=UTF-8
   return await response.json();
 }
 
+const SENDER_NAME = 'آکادمی رفیعی';
+function mimeHeader(v: string): string {
+  const bytes = new TextEncoder().encode(String(v ?? ''));
+  return `=?UTF-8?B?${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}?=`;
+}
+
 async function sendAdminEmail(enrollment: any, adminEmail: string, accessToken: string) {
   const course = enrollment.courses;
   
-  const emailContent = `Subject: =?UTF-8?B?${btoa('ثبت نام جدید در دوره')}?=
+  const emailContent = `Subject: ${mimeHeader(`ثبت‌نام جدید: ${enrollment.full_name ?? ''} - ${course?.title ?? ''}`)}
 To: ${adminEmail}
+From: ${mimeHeader(SENDER_NAME)} <academyrafeie@gmail.com>
 Content-Type: text/html; charset=UTF-8
 
 <!DOCTYPE html>
