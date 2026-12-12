@@ -132,10 +132,30 @@ ${license}<div style="margin-top:20px;">${button(accessUrl, 'دسترسی به �
   return { subject, html: emailLayout(subject, inner), text: textLines.join('\n') };
 }
 
+// Admin inbox subjects per course slug: [Persian short name, Latin tag]
+export const ADMIN_SUBJECT_LABELS: Record<string, [string, string]> = {
+  'boundless-taste': ['بدون مرز', 'Start'],
+  'boundless': ['شروع بدون مرز', 'Boundless'],
+  'boundless-full': ['جامع بدون مرز', 'BoundlessFull'],
+  'change': ['تغییر', 'Taghir'],
+  'passive-income': ['درآمدغیرفعال', 'Daramad'],
+  'crisis': ['بحران', 'Bohran'],
+  'rescue': ['نجات', 'Nejat'],
+  'american-business': ['کسب و کار آمریکایی', 'American'],
+  'servit': ['سرویت', 'Servit'],
+  'instagram': ['اینستاگرام', 'Instagram'],
+  'metaverse': ['متاورس', 'Metaverse'],
+  'smart-pack': ['پک هوشمند', 'SmartPack'],
+  'smart-life': ['زندگی هوشمند', 'SmartLife'],
+  'iran': ['جامع ایران', 'Iran'],
+  'ir': ['دستورالعمل ایران', 'IR'],
+};
+
 export function renderAdminEnrollmentEmail(enrollment: EnrollmentEmailRecord): EmailContent {
   const title = enrollment.courses?.title || 'نامشخص';
-  const subject = enrollment.courses && enrollment.course_id === 'b97c19b7-98d3-4891-b00f-93bfb7711487'
-    ? `${enrollment.full_name ?? ''} بدون مرز را شروع کرد : Start`
+  const label = ADMIN_SUBJECT_LABELS[String(enrollment.courses?.slug ?? '')];
+  const subject = label
+    ? `${enrollment.full_name ?? ''} ${label[0]} را شروع کرد : ${label[1]}`
     : `ثبت‌نام جدید: ${enrollment.full_name ?? ''} - ${title}`;
   const inner = `<h1 class="heading" style="margin:0 0 16px;color:#18181b;font-size:20px;">ثبت‌نام جدید</h1><div class="info-box" style="padding:10px 16px;background:#f4f4f5;border:1px solid #e4e4e7;border-radius:12px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('نام', enrollment.full_name || '-')}${row('ایمیل', enrollment.email || '-')}${row('تلفن', phoneText(enrollment.phone))}${row('دوره', title)}${row('مبلغ', amountText(enrollment))}${row('وضعیت پرداخت', paymentStatusText(enrollment.payment_status))}${row('تاریخ', new Date(enrollment.created_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }))}</table></div>`;
   const text = `ثبت‌نام جدید\nنام: ${enrollment.full_name}\nایمیل: ${enrollment.email}\nتلفن: ${phoneText(enrollment.phone)}\nدوره: ${title}\nمبلغ: ${amountText(enrollment)}`;
