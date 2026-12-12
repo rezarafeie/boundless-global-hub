@@ -146,7 +146,7 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
     const { booking_id } = data;
     const { data: booking } = await supabase
       .from('consultation_bookings')
-      .select('full_name, phone, consultation_type, description, created_at')
+      .select('full_name, phone, email, consultation_type, description, created_at, action_token, consultation_slots(date, start_time, end_time)')
       .eq('id', booking_id)
       .maybeSingle();
     if (!booking) return null;
@@ -158,17 +158,34 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
       .or(HAS_BOT_CHAT)
       .or('is_messenger_admin.eq.true,role.eq.admin,role.eq.sales_manager');
 
+    const slot: any = (booking as any).consultation_slots;
+    let when = '';
+    if (slot?.date) {
+      const d = new Date(`${slot.date}T12:00:00Z`);
+      const day = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+      const t = (v?: string) => (v ? String(v).slice(0, 5) : '');
+      when = `${day}، ساعت ${t(slot.start_time)}${slot.end_time ? ` تا ${t(slot.end_time)}` : ''}`;
+    }
     const text = [
       `📅 <b>رزرو مشاوره جدید</b>`,
       ``,
       `👤 ${escapeHtml(booking.full_name)}`,
       `📞 ${escapeHtml(booking.phone)}`,
-      `🏷 ${escapeHtml(booking.consultation_type ?? 'عمومی')}`,
-      booking.description ? `📝 ${escapeHtml(booking.description.slice(0, 200))}` : '',
-      `🕐 ${formatTehran(booking.created_at)}`,
-    ].filter(Boolean).join('\n');
+      (booking as any).email ? `✉️ ${escapeHtml((booking as any).email)}` : '',
+      when ? `🗓 ${escapeHtml(when)}` : '',
+      booking.consultation_type ? `🏷 ${escapeHtml(booking.consultation_type)}` : '',
+      `📝 موضوع: ${booking.description ? escapeHtml(booking.description.slice(0, 1500)) : '—'}`,
+      ``,
+      `🕐 ثبت: ${formatTehran(booking.created_at)}`,
+    ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
+    const token = (booking as any).action_token;
+    const base = `${Deno.env.get('SUPABASE_URL')}/functions/v1/consultation-action?token=${token}`;
+    const keyboard = token ? [[
+      { text: '✅ تایید', url: `${base}&action=approve` },
+      { text: '❌ رد', url: `${base}&action=reject` },
+    ]] : undefined;
 
-    return { targets: [], channels: [CH_CONSULT], text, dedupe_key: `consult:${booking_id}` };
+    return { targets: [], channels: [CH_CONSULT], text, keyboard, dedupe_key: `consult:${booking_id}` };
   }
 
   if (type === 'daily_summary') {
