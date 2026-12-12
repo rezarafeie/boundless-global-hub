@@ -3,7 +3,7 @@
 //  - POST with { type, ...data }  -> enqueue and immediately send
 //  - GET (cron)                   -> process pending queue (retry failures)
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { sendMessage, sendPhoto, escapeHtml, formatTehran } from '../_shared/telegram.ts';
+import { sendMessage, sendPhoto, editMessage, escapeHtml, formatTehran } from '../_shared/telegram.ts';
 import { tgCall } from '../_shared/telegram.ts';
 import { resolveBotTarget, runWithChannel, type Channel } from '../_shared/channel.ts';
 
@@ -143,49 +143,9 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
 
   if (type === 'consultation_booking') {
     if (!settings.telegram_notify_consultation) return null;
-    const { booking_id } = data;
-    const { data: booking } = await supabase
-      .from('consultation_bookings')
-      .select('full_name, phone, email, consultation_type, description, created_at, action_token, consultation_slots(date, start_time, end_time)')
-      .eq('id', booking_id)
-      .maybeSingle();
-    if (!booking) return null;
-
-    // Notify all admins & sales managers with linked telegram
-    const { data: recipients } = await supabase
-      .from('chat_users')
-      .select(`${BOT_COLS}, role, is_messenger_admin`)
-      .or(HAS_BOT_CHAT)
-      .or('is_messenger_admin.eq.true,role.eq.admin,role.eq.sales_manager');
-
-    const slot: any = (booking as any).consultation_slots;
-    let when = '';
-    if (slot?.date) {
-      const d = new Date(`${slot.date}T12:00:00Z`);
-      const day = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-      const t = (v?: string) => (v ? String(v).slice(0, 5) : '');
-      when = `${day}، ساعت ${t(slot.start_time)}${slot.end_time ? ` تا ${t(slot.end_time)}` : ''}`;
-    }
-    const text = [
-      `📅 <b>رزرو مشاوره جدید</b>`,
-      ``,
-      `👤 ${escapeHtml(booking.full_name)}`,
-      `📞 ${escapeHtml(booking.phone)}`,
-      (booking as any).email ? `✉️ ${escapeHtml((booking as any).email)}` : '',
-      when ? `🗓 ${escapeHtml(when)}` : '',
-      booking.consultation_type ? `🏷 ${escapeHtml(booking.consultation_type)}` : '',
-      `📝 موضوع: ${booking.description ? escapeHtml(booking.description.slice(0, 1500)) : '—'}`,
-      ``,
-      `🕐 ثبت: ${formatTehran(booking.created_at)}`,
-    ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
-    const token = (booking as any).action_token;
-    const base = `${Deno.env.get('SUPABASE_URL')}/functions/v1/consultation-action?token=${token}`;
-    const keyboard = token ? [[
-      { text: '✅ تایید', url: `${base}&action=approve` },
-      { text: '❌ رد', url: `${base}&action=reject` },
-    ]] : undefined;
-
-    return { targets: [], channels: [CH_CONSULT], text, keyboard, dedupe_key: `consult:${booking_id}` };
+    const built = await buildConsultation(String(data.booking_id ?? ''));
+    if (!built) return null;
+    return { targets: [], channels: [CH_CONSULT], text: built.text, keyboard: built.keyboard, dedupe_key: `consult:${data.booking_id}` };
   }
 
   if (type === 'daily_summary') {
@@ -386,6 +346,77 @@ async function buildMessage(type: string, data: any): Promise<BuiltMessage | nul
   return null;
 }
 
+const faDigits = (v: string) => v.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+async function buildConsultation(booking_id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(booking_id)) return null;
+  const { data: booking } = await supabase
+    .from('consultation_bookings')
+    .select('full_name, phone, email, status, consultation_type, description, created_at, action_token, consultation_slots(date, start_time, end_time)')
+    .eq('id', booking_id)
+    .maybeSingle();
+  if (!booking) return null;
+  const b: any = booking;
+  const slot: any = b.consultation_slots;
+  let when = '';
+  if (slot?.date) {
+    const d = new Date(`${slot.date}T12:00:00Z`);
+    const weekday = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', weekday: 'long' }).format(d);
+    const dm = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', day: 'numeric', month: 'long' }).format(d);
+    const t = (v?: string) => (v ? faDigits(String(v).slice(0, 5)) : '');
+    when = `${weekday} ${dm}، ساعت ${t(slot.start_time)}${slot.end_time ? ` تا ${t(slot.end_time)}` : ''}`;
+  }
+  const header = b.status === 'confirmed' ? '✅ <b>مشاوره تایید شد</b>'
+    : b.status === 'cancelled' ? '❌ <b>مشاوره لغو شد</b>'
+    : '📅 <b>رزرو مشاوره جدید</b>';
+  const phone = String(b.phone ?? '');
+  const text = [
+    header, ``,
+    `👤 ${escapeHtml(b.full_name)}`,
+    `📞 ${escapeHtml(phone && !phone.startsWith('0') && !phone.startsWith('+') ? '0' + phone : phone)}`,
+    b.email ? `✉️ ${escapeHtml(b.email)}` : '',
+    when ? `🗓 ${escapeHtml(when)}` : '',
+    b.consultation_type ? `🏷 ${escapeHtml(b.consultation_type)}` : '',
+    `📝 موضوع: ${b.description ? escapeHtml(b.description.slice(0, 1500)) : '—'}`,
+    ``,
+    `🕐 ثبت: ${formatTehran(b.created_at)}`,
+  ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
+  const token = b.action_token;
+  const base = `${Deno.env.get('SUPABASE_URL')}/functions/v1/consultation-action?token=${token}`;
+  const details = { text: '🔎 مشاهده جزئیات', url: 'https://academy.rafiei.co/enroll/admin' };
+  let keyboard: any;
+  if (b.status === 'confirmed') {
+    keyboard = token ? [[{ text: '🚫 لغو مشاوره', url: `${base}&action=cancel` }, details]] : [[details]];
+  } else if (b.status === 'cancelled') {
+    keyboard = [[details]];
+  } else {
+    keyboard = token ? [[
+      { text: '✅ تایید', url: `${base}&action=approve` },
+      { text: '❌ رد', url: `${base}&action=reject` },
+    ]] : undefined;
+  }
+  return { text, keyboard };
+}
+
+async function updateConsultationMessages(booking_id: string) {
+  const built = await buildConsultation(booking_id);
+  if (!built) return { skipped: true };
+  const { data: rows } = await supabase
+    .from('telegram_notification_queue')
+    .select('id, chat_id, payload')
+    .eq('notification_type', 'consultation_booking')
+    .eq('status', 'sent')
+    .eq('payload->>dedupe_key', `consult:${booking_id}`);
+  let edited = 0;
+  for (const row of rows ?? []) {
+    const mid = Number((row as any).payload?.message_id);
+    if (!mid) continue;
+    const res: any = await runWithChannel('telegram', () => editMessage(Number(row.chat_id), mid, built.text, built.keyboard));
+    if (res?.ok) edited++; else console.error('consult edit failed', JSON.stringify(res));
+  }
+  return { edited };
+}
+
 async function enqueueAndSend(type: string, data: any) {
   const msg = await buildMessage(type, data);
   if (!msg) return { skipped: true };
@@ -430,6 +461,7 @@ async function enqueueAndSend(type: string, data: any) {
       if (finalRes?.ok) {
         await supabase.from('telegram_notification_queue').update({
           status: 'sent', sent_at: new Date().toISOString(), attempts: 1,
+          payload: { ...payload, message_id: finalRes?.result?.message_id ?? null },
         }).eq('id', row?.id);
       } else {
         await supabase.from('telegram_notification_queue').update({
@@ -491,7 +523,9 @@ Deno.serve(async (req) => {
     if (!type) {
       return new Response(JSON.stringify({ error: 'type required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    const result = await enqueueAndSend(type, data);
+    const result = type === 'consultation_status'
+      ? await updateConsultationMessages(String(data.booking_id ?? ''))
+      : await enqueueAndSend(type, data);
     return new Response(JSON.stringify(result), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (e) {
     console.error('telegram-notify error:', e);

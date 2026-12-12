@@ -57,7 +57,7 @@ serve(async (req) => {
       );
     }
 
-    if (!['approve', 'reject'].includes(action)) {
+    if (!['approve', 'reject', 'cancel'].includes(action)) {
       return new Response(
         generateHtmlResponse('خطا', 'عملیات نامعتبر', 'error'),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } }
@@ -87,7 +87,8 @@ serve(async (req) => {
     }
 
     // Check if already processed
-    if (booking.status === 'confirmed' || booking.status === 'cancelled') {
+    const alreadyDone = booking.status === 'cancelled' || (booking.status === 'confirmed' && action !== 'cancel') || (action === 'cancel' && booking.status !== 'confirmed');
+    if (alreadyDone) {
       return new Response(
         generateHtmlResponse(
           'قبلاً پردازش شده',
@@ -124,11 +125,22 @@ serve(async (req) => {
     }
 
     // Mark slot as available if rejected
-    if (action === 'reject') {
+    if (action !== 'approve') {
       await supabase
         .from('consultation_slots')
         .update({ is_available: true })
         .eq('id', booking.slot_id);
+    }
+
+    // Update the original channel notice in place
+    try {
+      await fetch(`${supabaseUrl}/functions/v1/telegram-notify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${supabaseServiceKey}` },
+        body: JSON.stringify({ type: 'consultation_status', booking_id: booking.id }),
+      });
+    } catch (e) {
+      console.error('Channel notice edit error:', e);
     }
 
     // Notify user on Telegram (business account) with the editable template
