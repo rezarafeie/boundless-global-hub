@@ -12,8 +12,11 @@ Deno.serve(async (req) => {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: 'اطلاعات نامعتبر است' }, 400);
   const b = parsed.data;
-  if (b.action === 'course_update') {
-    const r = await client.from('black_friday_discounts').update(b.data).eq('id', b.id).select().single();
+  if (b.action === 'course_update' || b.action === 'course_create' || b.action === 'course_delete') {
+    const discounts = client.from('black_friday_discounts');
+    const r = b.action === 'course_create' ? await discounts.insert({ course_id: b.course_id, discount_percentage: b.discount_percentage }).select().single()
+      : b.action === 'course_delete' ? await discounts.delete().eq('id', b.id)
+      : await discounts.update(b.data).eq('id', b.id).select().single();
     if (r.error) return json({ error: r.error.message }, 400);
     return json({ data: r.data });
   }

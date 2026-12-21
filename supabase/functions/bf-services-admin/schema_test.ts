@@ -17,3 +17,9 @@ Deno.test('course edit cannot write the original course price or title', () => {
   assertEquals('price' in parsed.data, false);
   assertEquals('title' in parsed.data, false);
 });
+Deno.test('course add and remove require valid identifiers and bounded discounts', () => {
+  assertEquals(body.safeParse({ action: 'course_create', course_id: id, discount_percentage: 50 }).success, true);
+  assertEquals(body.safeParse({ action: 'course_delete', id }).success, true);
+  assertEquals(body.safeParse({ action: 'course_create', course_id: id, discount_percentage: 101 }).success, false);
+  assertEquals(body.safeParse({ action: 'course_delete', id: 'invalid' }).success, false);
+});

@@ -166,6 +166,7 @@
 - [ ] Owner publishes the site, then switches the campaign on in admin (the currently published version would show the Black Friday strip)
 
 ## Campaign card editing
-- [ ] Edit service title, description, URL, code, price, discount and ordering in campaign settings
-- [ ] Edit campaign-only course title/description/code and final price through the shared discount source, keeping checkout consistent
-- [ ] Verify validation, save behavior and public card rendering without changing live offers
+- [x] Edit service title, description, URL, code, price, discount and ordering in campaign settings
+- [x] Edit campaign-only course title/description/code and final price through the shared discount source, keeping checkout consistent
+- [x] Verify 7 validation/price tests, fixture editor save and Yalda desktop/mobile rendering, live unauthorized write 403 and restricted DB grants; no live offers changed
+- [ ] Verify a real signed-in admin save and actual payment (external Supabase cannot mint an admin session; fixture save/display and shared payment calculation verified)

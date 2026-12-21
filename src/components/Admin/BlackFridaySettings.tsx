@@ -10,12 +10,18 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Percent, Trash2 } from 'lucide-react';
 import BlackFridayServicesManager from './BlackFridayServicesManager';
 import CampaignCourseCardEditor from './CampaignCourseCardEditor';
+import { useAuth } from '@/contexts/AuthContext';
 import { campaigns, campaignTheme } from '@/lib/campaign';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const BlackFridaySettings = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { token } = useAuth();
+  const writeDiscount = async (body: unknown) => {
+    const { data, error } = await supabase.functions.invoke('bf-services-admin', { body, headers: token ? { 'x-session-token': token } : undefined });
+    if (error || data?.error) throw new Error(data?.error || error?.message || 'ذخیره انجام نشد');
+  };
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [discountPercentage, setDiscountPercentage] = useState<number>(20);
 
@@ -92,14 +98,7 @@ const BlackFridaySettings = () => {
   // Add discount mutation
   const addDiscount = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from('black_friday_discounts')
-        .insert({
-          course_id: selectedCourseId,
-          discount_percentage: discountPercentage,
-        });
-      
-      if (error) throw error;
+      await writeDiscount({ action: 'course_create', course_id: selectedCourseId, discount_percentage: discountPercentage });
     },
     onSuccess: () => {
       for (const key of ['black-friday-discounts', 'campaign-courses', 'bf-landing-courses']) queryClient.invalidateQueries({ queryKey: [key] });
@@ -122,12 +121,7 @@ const BlackFridaySettings = () => {
   // Remove discount mutation
   const removeDiscount = useMutation({
     mutationFn: async (discountId: string) => {
-      const { error } = await supabase
-        .from('black_friday_discounts')
-        .delete()
-        .eq('id', discountId);
-      
-      if (error) throw error;
+      await writeDiscount({ action: 'course_delete', id: discountId });
     },
     onSuccess: () => {
       for (const key of ['black-friday-discounts', 'campaign-courses', 'bf-landing-courses']) queryClient.invalidateQueries({ queryKey: [key] });
@@ -136,6 +130,7 @@ const BlackFridaySettings = () => {
         description: 'تخفیف دوره با موفقیت حذف شد',
       });
     },
+    onError: () => toast({ title: 'حذف تخفیف انجام نشد', variant: 'destructive' }),
   });
 
   const campaign = campaignTheme((settings as any)?.campaign_type);
@@ -284,7 +279,7 @@ const BlackFridaySettings = () => {
                 >
                   <div className="flex items-center gap-3">
                     <div className="bg-primary/10 text-primary px-3 py-1 rounded-md font-bold">
-                      {discount.discount_percentage}%
+                      {new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(discount.discount_percentage)}٪
                     </div>
                     <span className="font-medium">{discount.card_title || discount.courses?.title}</span>
                   </div>

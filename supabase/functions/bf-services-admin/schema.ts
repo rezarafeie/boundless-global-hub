@@ -13,6 +13,8 @@ export const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), data: svc }),
   z.object({ action: z.literal('update'), id: z.string().uuid(), data: svc.partial() }),
   z.object({ action: z.literal('delete'), id: z.string().uuid() }),
+  z.object({ action: z.literal('course_create'), course_id: z.string().uuid(), discount_percentage: z.number().finite().gt(0).max(100) }),
+  z.object({ action: z.literal('course_delete'), id: z.string().uuid() }),
   z.object({ action: z.literal('course_update'), id: z.string().uuid(), data: z.object({
     card_title: z.string().trim().max(200).nullable(),
     card_description: z.string().trim().max(1000).nullable(),
