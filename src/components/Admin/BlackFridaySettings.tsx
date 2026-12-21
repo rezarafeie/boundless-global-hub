@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Percent, Trash2 } from 'lucide-react';
 import BlackFridayServicesManager from './BlackFridayServicesManager';
+import CampaignCourseCardEditor from './CampaignCourseCardEditor';
 import { campaigns, campaignTheme } from '@/lib/campaign';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -54,7 +55,7 @@ const BlackFridaySettings = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('black_friday_discounts')
-        .select('*, courses(title)')
+        .select('*, courses(id, title, description, price, slug, use_dollar_price, usd_price)')
         .order('created_at', { ascending: false });
       
       if (error) throw error;
@@ -101,7 +102,7 @@ const BlackFridaySettings = () => {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['black-friday-discounts'] });
+      for (const key of ['black-friday-discounts', 'campaign-courses', 'bf-landing-courses']) queryClient.invalidateQueries({ queryKey: [key] });
       setSelectedCourseId('');
       setDiscountPercentage(20);
       toast({
@@ -129,7 +130,7 @@ const BlackFridaySettings = () => {
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['black-friday-discounts'] });
+      for (const key of ['black-friday-discounts', 'campaign-courses', 'bf-landing-courses']) queryClient.invalidateQueries({ queryKey: [key] });
       toast({
         title: 'تخفیف حذف شد',
         description: 'تخفیف دوره با موفقیت حذف شد',
@@ -279,15 +280,17 @@ const BlackFridaySettings = () => {
               {discounts.map((discount: any) => (
                 <div
                   key={discount.id}
-                  className="flex items-center justify-between p-3 border rounded-lg"
+                  className="flex flex-wrap items-center justify-between gap-3 p-3 border rounded-lg"
                 >
                   <div className="flex items-center gap-3">
                     <div className="bg-primary/10 text-primary px-3 py-1 rounded-md font-bold">
                       {discount.discount_percentage}%
                     </div>
-                    <span className="font-medium">{discount.courses?.title}</span>
+                    <span className="font-medium">{discount.card_title || discount.courses?.title}</span>
                   </div>
+                  <CampaignCourseCardEditor discount={discount} />
                   <Button
+                    aria-label={`حذف تخفیف ${discount.courses?.title}`}
                     variant="ghost"
                     size="sm"
                     onClick={() => removeDiscount.mutate(discount.id)}

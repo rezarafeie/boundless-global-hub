@@ -8,6 +8,7 @@ import { useBlackFridayContext } from "@/contexts/BlackFridayContext";
 import { useCountdown } from "@/hooks/useCountdown";
 import { rafieiServices } from "@/data/rafieiServices";
 import { courseImage, courseImagePosition } from "@/lib/academyImagery";
+import { campaignPrice } from "@/lib/campaignCardPrice";
 import { resolveLivePrice } from "@/lib/liveCoursePrice";
 import { courseInstallmentPlan, type GatewayInstallmentSettings } from "@/lib/courseInstallments";
 import heroArt from "@/assets/campaign/yalda-hero.webp.asset.json";
@@ -17,8 +18,8 @@ const fa2 = (n: number) => new Intl.NumberFormat("fa-IR", { minimumIntegerDigits
 const short = (n: number) => (n >= 1_000_000 ? `${fa(Math.round(n / 100_000) / 10)} میلیون` : `${fa(Math.round(n / 1000))} هزار`);
 
 type Course = { id: string; slug: string; title: string; description: string | null; price: number | null; use_dollar_price: boolean | null; usd_price: number | null; is_active: boolean | null; snapppay_enabled: boolean | null; digipay_enabled: boolean | null };
-type DiscountRow = { discount_percentage: number; courses: Course | null };
-type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null };
+type DiscountRow = { discount_percentage: number; card_title?: string | null; card_description?: string | null; card_code?: string | null; courses: Course | null };
+type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null; original_price?: number | null };
 
 /** Hafez couplets for the Yalda "fal"; the note under each is the academy's own line. */
 const FAL: { a: string; b: string; note: string }[] = [
@@ -52,10 +53,12 @@ const SectionHead = ({ eyebrow, title, sub }: { eyebrow: string; title: string; 
 
 const CourseTile = ({ row, showPrices, gateways, onPrice }: { row: DiscountRow; showPrices: boolean; gateways: GatewayInstallmentSettings; onPrice: (id: string, p: number) => void }) => {
   const c = row.courses!;
+  const title = row.card_title || c.title;
+  const description = row.card_description ?? c.description;
   const [price, setPrice] = useState<number>(Number(c.price || 0));
   useEffect(() => { resolveLivePrice(c).then(setPrice).catch(() => {}); }, [c]);
   useEffect(() => { onPrice(c.id, price); }, [price]); // eslint-disable-line react-hooks/exhaustive-deps
-  const final = price * (1 - row.discount_percentage / 100);
+  const final = campaignPrice(price, row.discount_percentage);
   const plan = courseInstallmentPlan(c, gateways, final);
   return (
     <article className="group flex flex-col overflow-hidden rounded-[2rem] border border-yalda-gold/15 bg-yalda-plum transition-all duration-500 hover:-translate-y-1 hover:border-yalda-gold/40">
@@ -65,10 +68,11 @@ const CourseTile = ({ row, showPrices, gateways, onPrice }: { row: DiscountRow; 
         <span className="absolute left-4 top-4 flex h-16 w-16 flex-col items-center justify-center rounded-full bg-yalda-ruby leading-none text-yalda-cream shadow-lg ring-4 ring-yalda-ruby/30">
           <b className="text-xl font-black">{fa(row.discount_percentage)}٪</b><span className="mt-0.5 text-[10px] font-bold">تخفیف</span>
         </span>
-        <h3 className="absolute inset-x-5 bottom-4 text-xl font-extrabold leading-snug text-yalda-cream md:text-2xl">{c.title}</h3>
+        <h3 className="absolute inset-x-5 bottom-4 text-xl font-extrabold leading-snug text-yalda-cream md:text-2xl">{title}</h3>
       </Link>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-5">
-        {c.description && <p className="line-clamp-3 text-sm leading-7 text-yalda-cream/65">{c.description}</p>}
+        {row.card_code && <span dir="ltr" className="text-xs font-mono">{row.card_code}</span>}
+        {description && <p className="line-clamp-3 text-sm leading-7 text-yalda-cream/65">{description}</p>}
         {showPrices && price > 0 && (
           <div className="rounded-2xl border border-yalda-gold/20 bg-yalda-night/60 p-4">
             <div className="flex items-end justify-between gap-3">
@@ -107,6 +111,7 @@ const ServiceTile = ({ s }: { s: Service }) => {
         <h3 className="text-2xl font-extrabold">{s.title}</h3>
         <p className="mt-2 text-sm leading-7 text-yalda-cream/70">{s.description || meta?.description}</p>
       </div>
+      {s.original_price != null && <div className="relative mt-4 flex flex-wrap items-baseline gap-3"><span className="text-xl font-bold">{fa(campaignPrice(Number(s.original_price), s.discount_percentage))} تومان</span><span className="text-xs line-through opacity-60">{fa(Number(s.original_price))}</span></div>}
       <div className="relative mt-4 flex flex-wrap items-center gap-2">
         {s.discount_code && (
           <button onClick={() => { navigator.clipboard?.writeText(s.discount_code!); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
@@ -161,7 +166,7 @@ const YaldaLanding: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("black_friday_discounts")
-        .select("discount_percentage, courses(id, slug, title, description, price, use_dollar_price, usd_price, is_active, snapppay_enabled, digipay_enabled)")
+        .select("discount_percentage, card_title, card_description, card_code, courses(id, slug, title, description, price, use_dollar_price, usd_price, is_active, snapppay_enabled, digipay_enabled)")
         .order("discount_percentage", { ascending: false });
       if (error) throw error;
       return ((data || []) as unknown as DiscountRow[]).filter((r) => r.courses && r.courses.is_active !== false);
@@ -186,7 +191,7 @@ const YaldaLanding: React.FC = () => {
     queryKey: ["campaign-services", "yalda"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
-        .from("black_friday_services").select("id, title, description, url, discount_percentage, discount_code")
+        .from("black_friday_services").select("id, title, description, url, discount_percentage, discount_code, original_price")
         .eq("is_active", true).eq("campaign", "yalda").order("sort_order").order("created_at");
       if (error) throw error;
       return (data || []) as Service[];

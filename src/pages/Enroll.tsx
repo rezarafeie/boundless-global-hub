@@ -21,6 +21,7 @@ import EnrollmentCountdown from '@/components/EnrollmentCountdown';
 import SaleBadge from '@/components/SaleBadge';
 import PrelaunchBadge from '@/components/PrelaunchBadge';
 import SaleCountdownTimer from '@/components/SaleCountdownTimer';
+import { campaignPrice } from '@/lib/campaignCardPrice';
 import { useBlackFridayContext } from '@/contexts/BlackFridayContext';
 
 interface Course {
@@ -528,16 +529,16 @@ const Enroll: React.FC = () => {
         
         let paymentAmount = basePrice;
         
-        // PRIORITY ORDER: Pre-launch FIRST, then Sale price, then Black Friday, then discount, then base
-        if (isOnPrelaunch && prelaunchPrice !== null) {
+        // A live campaign uses the same rounded price as its campaign card.
+        if (isBlackFridayActive && blackFridayDiscount > 0) {
+          paymentAmount = campaignPrice(basePrice, blackFridayDiscount);
+        } else if (isOnPrelaunch && prelaunchPrice !== null) {
           paymentAmount = prelaunchPrice;
           console.log('🚀 PRE-LAUNCH ACTIVE - Using pre-launch price for payment:', prelaunchPrice);
         } else if (isOnSale && salePrice !== null) {
           paymentAmount = salePrice;
           console.log('🏷️ SALE ACTIVE - Using sale price for payment:', salePrice);
-        } else if (isBlackFridayActive && blackFridayDiscount > 0) {
-          paymentAmount = basePrice * (1 - blackFridayDiscount / 100);
-          console.log('🎁 BLACK FRIDAY ACTIVE - Using Black Friday discount:', blackFridayDiscount, '% - Final price:', paymentAmount);
+
         } else if (discountedPrice !== null) {
           paymentAmount = discountedPrice;
           console.log('🎯 Using discount price for payment:', discountedPrice);
@@ -692,12 +693,13 @@ const Enroll: React.FC = () => {
                                   <span className="text-3xl font-bold bg-gradient-to-r from-primary to-foreground bg-clip-text text-transparent">
                                      {test 
                                        ? (discountedPrice !== null ? formatPrice(discountedPrice) : formatPrice(test.price))
+                                      : isBlackFridayActive && blackFridayDiscount > 0 && course
+                                        ? formatPrice(campaignPrice(course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price, blackFridayDiscount))
                                       : isOnPrelaunch && prelaunchPrice !== null
                                         ? formatPrice(prelaunchPrice)
                                         : isOnSale && salePrice !== null
                                           ? formatPrice(salePrice)
-                                          : isBlackFridayActive && blackFridayDiscount > 0 && course
-                                            ? formatPrice((course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price) * (1 - blackFridayDiscount / 100))
+
                                           : discountedPrice !== null 
                                             ? formatPrice(discountedPrice)
                                             : course?.use_dollar_price && finalRialPrice 
@@ -1120,6 +1122,9 @@ const Enroll: React.FC = () => {
                                    return formatPrice(discountedPrice);
                                  }
                                  
+                                 if (isBlackFridayActive && blackFridayDiscount > 0 && course) {
+                                   return formatPrice(campaignPrice(course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price, blackFridayDiscount));
+                                 }
                                  // Pre-launch price
                                  if (isOnPrelaunch && prelaunchPrice !== null) {
                                    return formatPrice(prelaunchPrice);
@@ -1128,13 +1133,6 @@ const Enroll: React.FC = () => {
                                  // Sale price
                                  if (isOnSale && salePrice !== null) {
                                    return formatPrice(salePrice);
-                                 }
-                                 
-                                 // Black Friday discount
-                                 if (isBlackFridayActive && blackFridayDiscount > 0 && course) {
-                                   const basePrice = course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price;
-                                   const blackFridayPrice = Math.round(basePrice * (1 - blackFridayDiscount / 100));
-                                   return formatPrice(blackFridayPrice);
                                  }
                                  
                                  // Dollar course regular price

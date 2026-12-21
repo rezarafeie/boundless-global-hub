@@ -835,6 +835,9 @@ export type Database = {
       }
       black_friday_discounts: {
         Row: {
+          card_code: string | null
+          card_description: string | null
+          card_title: string | null
           course_id: string
           created_at: string | null
           discount_percentage: number
@@ -843,6 +846,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          card_code?: string | null
+          card_description?: string | null
+          card_title?: string | null
           course_id: string
           created_at?: string | null
           discount_percentage: number
@@ -850,6 +856,9 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          card_code?: string | null
+          card_description?: string | null
+          card_title?: string | null
           course_id?: string
           created_at?: string | null
           discount_percentage?: number

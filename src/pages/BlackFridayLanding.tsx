@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBlackFridayContext } from "@/contexts/BlackFridayContext";
 import { useCountdown } from "@/hooks/useCountdown";
 import { courseImage, courseImagePosition } from "@/lib/academyImagery";
+import { campaignPrice } from "@/lib/campaignCardPrice";
 import { resolveLivePrice } from "@/lib/liveCoursePrice";
 import { courseInstallmentPlan, type GatewayInstallmentSettings } from "@/lib/courseInstallments";
 
@@ -16,9 +17,10 @@ const fa2 = (n: number) => new Intl.NumberFormat("fa-IR", { minimumIntegerDigits
 
 type DiscountRow = {
   discount_percentage: number;
+  card_title?: string | null; card_description?: string | null; card_code?: string | null;
   courses: { id: string; slug: string; title: string; description: string | null; price: number | null; use_dollar_price: boolean | null; usd_price: number | null; is_active: boolean | null; snapppay_enabled: boolean | null; digipay_enabled: boolean | null } | null;
 };
-type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null };
+type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null; original_price?: number | null };
 
 const CountBlock = ({ v, l }: { v: number; l: string }) => (
   <div className="flex flex-col items-center">
@@ -60,9 +62,11 @@ const useLivePrice = (c: NonNullable<DiscountRow["courses"]>) => {
 
 const CourseTile = ({ row, picked, onPick, onPrice, gateways }: { row: DiscountRow; picked: boolean; onPick: () => void; onPrice: (id: string, p: number) => void; gateways: GatewayInstallmentSettings }) => {
   const c = row.courses!;
+  const title = row.card_title || c.title;
+  const description = row.card_description ?? c.description;
   const price = useLivePrice(c);
   useEffect(() => { onPrice(c.id, price); }, [price]); // eslint-disable-line react-hooks/exhaustive-deps
-  const final = price * (1 - row.discount_percentage / 100);
+  const final = campaignPrice(price, row.discount_percentage);
   const save = price - final;
   const installmentPlan = courseInstallmentPlan(c, gateways, final);
   return (
@@ -74,10 +78,11 @@ const CourseTile = ({ row, picked, onPick, onPrice, gateways }: { row: DiscountR
         <span className="absolute left-4 top-4 rounded-2xl bg-background px-3 py-2 text-center leading-none text-foreground shadow-float">
           <b className="block text-2xl font-black">{fa(row.discount_percentage)}٪</b><span className="text-[10px] font-bold">تخفیف</span>
         </span>
-        <h3 className="absolute inset-x-5 bottom-4 text-xl font-extrabold leading-snug text-photo-ink md:text-2xl">{c.title}</h3>
+        <h3 className="absolute inset-x-5 bottom-4 text-xl font-extrabold leading-snug text-photo-ink md:text-2xl">{title}</h3>
       </Link>
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-5">
-        {c.description && <p className="line-clamp-3 text-sm leading-7 text-muted-foreground">{c.description}</p>}
+        {row.card_code && <span dir="ltr" className="text-xs font-mono">{row.card_code}</span>}
+        {description && <p className="line-clamp-3 text-sm leading-7 text-muted-foreground">{description}</p>}
         {price > 0 ? (
           <>
             <div className="rounded-2xl bg-foreground p-4 text-background">
@@ -140,6 +145,7 @@ const ServiceTile = ({ s }: { s: Service }) => {
         {meta && <p className="mt-1 text-sm font-semibold text-background/85">{meta.tagline}</p>}
         <p className="mt-2 text-sm leading-7 text-background/65">{s.description || meta?.description}</p>
       </div>
+      {s.original_price != null && <div className="relative mt-4 flex flex-wrap items-baseline gap-3"><span className="text-xl font-bold">{fa(campaignPrice(Number(s.original_price), s.discount_percentage))} تومان</span><span className="text-xs line-through opacity-60">{fa(Number(s.original_price))}</span></div>}
       <div className="relative mt-4 flex flex-wrap items-center gap-2">
         {s.discount_code && (
           <button onClick={() => { navigator.clipboard?.writeText(s.discount_code!); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
@@ -164,7 +170,7 @@ const BlackFridayLanding: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("black_friday_discounts")
-        .select("discount_percentage, courses(id, slug, title, description, price, use_dollar_price, usd_price, is_active, snapppay_enabled, digipay_enabled)")
+        .select("discount_percentage, card_title, card_description, card_code, courses(id, slug, title, description, price, use_dollar_price, usd_price, is_active, snapppay_enabled, digipay_enabled)")
         .order("discount_percentage", { ascending: false });
       if (error) throw error;
       return ((data || []) as unknown as DiscountRow[]).filter((r) => r.courses && r.courses.is_active !== false);
@@ -190,7 +196,7 @@ const BlackFridayLanding: React.FC = () => {
     queryKey: ["bf-landing-services"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
-        .from("black_friday_services").select("id, title, description, url, discount_percentage, discount_code")
+        .from("black_friday_services").select("id, title, description, url, discount_percentage, discount_code, original_price")
         .eq("is_active", true).eq("campaign", "blackfriday").order("sort_order").order("created_at");
       if (error) throw error;
       return (data || []) as Service[];
@@ -210,7 +216,7 @@ const BlackFridayLanding: React.FC = () => {
       const id = r.courses!.id;
       if (!picked.includes(id)) return;
       const p = prices[id] || 0;
-      const finalPrice = p * (1 - r.discount_percentage / 100);
+      const finalPrice = campaignPrice(p, r.discount_percentage);
       orig += p;
       fin += finalPrice;
       const plan = courseInstallmentPlan(r.courses!, installmentGateways, finalPrice);

@@ -1,0 +1,2 @@
+ALTER TABLE public.black_friday_discounts ADD COLUMN card_title text, ADD COLUMN card_description text, ADD COLUMN card_code text;
+ALTER TABLE public.black_friday_discounts ALTER COLUMN discount_percentage TYPE numeric USING discount_percentage::numeric;
