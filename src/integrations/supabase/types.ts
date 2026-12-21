@@ -875,6 +875,7 @@ export type Database = {
           discount_percentage: number
           id: string
           is_active: boolean
+          original_price: number | null
           sort_order: number
           title: string
           updated_at: string
@@ -889,6 +890,7 @@ export type Database = {
           discount_percentage?: number
           id?: string
           is_active?: boolean
+          original_price?: number | null
           sort_order?: number
           title: string
           updated_at?: string
@@ -902,6 +904,7 @@ export type Database = {
           discount_percentage?: number
           id?: string
           is_active?: boolean
+          original_price?: number | null
           sort_order?: number
           title?: string
           updated_at?: string

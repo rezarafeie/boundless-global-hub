@@ -1,0 +1,3 @@
+ALTER TABLE public.black_friday_services ADD COLUMN original_price numeric;
+CREATE OR REPLACE FUNCTION public.validate_campaign_service_price() RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$ BEGIN IF NEW.original_price IS NOT NULL AND (NEW.original_price < 0 OR NEW.original_price > 1000000000000 OR NEW.original_price::text IN ('NaN','Infinity','-Infinity')) THEN RAISE EXCEPTION 'Invalid service price'; END IF; RETURN NEW; END; $$;
+CREATE TRIGGER validate_campaign_service_price BEFORE INSERT OR UPDATE ON public.black_friday_services FOR EACH ROW EXECUTE FUNCTION public.validate_campaign_service_price();
