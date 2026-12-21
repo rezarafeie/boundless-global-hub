@@ -1,0 +1,3 @@
+ALTER TABLE public.black_friday_settings ADD COLUMN IF NOT EXISTS campaign_type text NOT NULL DEFAULT 'blackfriday' CHECK (campaign_type IN ('blackfriday','yalda'));
+ALTER TABLE public.black_friday_services ADD COLUMN IF NOT EXISTS campaign text NOT NULL DEFAULT 'blackfriday' CHECK (campaign IN ('blackfriday','yalda'));
+CREATE INDEX IF NOT EXISTS black_friday_services_campaign_idx ON public.black_friday_services (campaign, sort_order);

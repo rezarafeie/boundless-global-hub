@@ -868,6 +868,7 @@ export type Database = {
       }
       black_friday_services: {
         Row: {
+          campaign: string
           created_at: string
           description: string | null
           discount_code: string | null
@@ -881,6 +882,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign?: string
           created_at?: string
           description?: string | null
           discount_code?: string | null
@@ -893,6 +895,7 @@ export type Database = {
           url: string
         }
         Update: {
+          campaign?: string
           created_at?: string
           description?: string | null
           discount_code?: string | null
@@ -908,6 +911,7 @@ export type Database = {
       }
       black_friday_settings: {
         Row: {
+          campaign_type: string
           created_at: string | null
           end_date: string
           id: number
@@ -917,6 +921,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campaign_type?: string
           created_at?: string | null
           end_date: string
           id?: number
@@ -925,6 +930,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          campaign_type?: string
           created_at?: string | null
           end_date?: string
           id?: number
