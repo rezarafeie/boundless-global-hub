@@ -20,6 +20,7 @@ export default {
 		},
 		extend: {
 			colors: {
+				yalda: { night: 'hsl(var(--yalda-night))', plum: 'hsl(var(--yalda-plum))', ruby: 'hsl(var(--yalda-ruby))', deep: 'hsl(var(--yalda-ruby-deep))', gold: 'hsl(var(--yalda-gold))', cream: 'hsl(var(--yalda-cream))', leaf: 'hsl(var(--yalda-leaf))' },
 				photo: { ink: 'hsl(var(--photo-ink))', shade: 'hsl(var(--photo-shade))' },
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',

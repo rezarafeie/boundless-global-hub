@@ -22,7 +22,7 @@ import QuickEnrollPopover from "@/components/Course/QuickEnrollPopover";
 
 const Index = () => {
   const { translations } = useLanguage();
-  const { isActive: isBlackFridayActive, getCourseDiscount } = useBlackFridayContext();
+  const { isActive: isBlackFridayActive, getCourseDiscount, campaign } = useBlackFridayContext();
   const [featuredCourses, setFeaturedCourses] = useState<any[]>([]);
   const [boundlessCourses, setBoundlessCourses] = useState<any[]>([]);
   const [totalCoursesCount, setTotalCoursesCount] = useState<number>(0);
@@ -235,7 +235,7 @@ const Index = () => {
     const config = colorConfig[color as keyof typeof colorConfig];
     const IconComponent = config.icon;
 
-    const tag = course.price === 0 ? 'رایگان' : isOnPrelaunch ? 'پیش‌فروش' : isBlackFriday ? 'بلک فرایدی' : isOnSale ? 'تخفیف ویژه' : null;
+    const tag = course.price === 0 ? 'رایگان' : isOnPrelaunch ? 'پیش‌فروش' : isBlackFriday ? campaign.name : isOnSale ? 'تخفیف ویژه' : null;
     return (
       <article className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-border bg-card transition-all duration-500 hover:-translate-y-1 hover:shadow-float">
         <Link to={`/courses/${course.slug}`} className="relative block aspect-[4/3] overflow-hidden bg-photo-shade">

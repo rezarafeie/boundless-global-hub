@@ -158,3 +158,9 @@
 - [x] Verify NerkhAra USDT/USD and independent PriceToDay free-market USD HTTP JSON, timestamp, units and open CORS from the global sandbox; Iran-network availability cannot be verified here
 - [x] Share validated fallback and persistent last-good rates across browser, hourly updater and payment FX; preserve hourly schedule with single-use private refresh tickets
 - [x] Verify 12 rate/payment tests, transactional persistence/ticket regression, real scheduler HTTP 200 updating all 7 dollar courses, real checkout primary rate and independent fallback with primary blocked; no actual payment was made
+
+## Yalda campaign
+- [ ] Turn the Black Friday admin section into a general campaign section with a Yalda type
+- [ ] Yalda top strip, course badges/price cards and /yalda landing
+- [ ] Yalda offers: Boundless Start 50%, Smart Pack and Iran 40%, Exchange and EatFit 50%; Boundless Network 50% waits on its link
+- [ ] Campaign stays switched off until the site is published (old published code would show the Black Friday strip)

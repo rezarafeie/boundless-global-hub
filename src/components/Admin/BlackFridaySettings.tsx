@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Percent, Trash2 } from 'lucide-react';
 import BlackFridayServicesManager from './BlackFridayServicesManager';
+import { campaigns, campaignTheme } from '@/lib/campaign';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const BlackFridaySettings = () => {
@@ -74,7 +75,7 @@ const BlackFridaySettings = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['black-friday-settings'] });
       toast({
-        title: 'تنظیمات بلک فرایدی بروزرسانی شد',
+        title: 'تنظیمات کمپین بروزرسانی شد',
         description: 'تغییرات با موفقیت ذخیره شد',
       });
     },
@@ -136,6 +137,8 @@ const BlackFridaySettings = () => {
     },
   });
 
+  const campaign = campaignTheme((settings as any)?.campaign_type);
+
   if (settingsLoading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -148,18 +151,29 @@ const BlackFridaySettings = () => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>تنظیمات کمپین بلک فرایدی</CardTitle>
+          <CardTitle>تنظیمات کمپین</CardTitle>
           <CardDescription>
-            مدیریت کمپین بلک فرایدی و تخفیف‌های ویژه
+            نوع کمپین، زمان‌بندی و تخفیف‌های ویژه
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label>نوع کمپین</Label>
+            <Select value={campaign.type} onValueChange={(v) => updateSettings.mutate({ campaign_type: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.values(campaigns).map((c) => <SelectItem key={c.type} value={c.type}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">نوار بالای سایت، نشان دوره‌ها و صفحه کمپین با طراحی همین کمپین نمایش داده می‌شوند.</p>
+          </div>
+
           {/* Enable/Disable Switch */}
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label>فعال‌سازی بلک فرایدی</Label>
+              <Label>فعال‌سازی کمپین {campaign.name}</Label>
               <p className="text-sm text-muted-foreground">
-                با فعال‌سازی، بنر بالای سایت، صفحه /blackfriday و قیمت‌های تخفیفی نمایش داده می‌شوند
+                با فعال‌سازی، نوار بالای سایت، صفحه <span dir="ltr">{campaign.path}</span> و قیمت‌های تخفیفی نمایش داده می‌شوند
               </p>
             </div>
             <Switch
@@ -197,7 +211,7 @@ const BlackFridaySettings = () => {
         <CardHeader>
           <CardTitle>افزودن تخفیف دوره</CardTitle>
           <CardDescription>
-            انتخاب دوره و درصد تخفیف برای بلک فرایدی
+            انتخاب دوره و درصد تخفیف برای کمپین
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -252,7 +266,7 @@ const BlackFridaySettings = () => {
         <CardHeader>
           <CardTitle>تخفیف‌های فعال</CardTitle>
           <CardDescription>
-            لیست دوره‌های دارای تخفیف بلک فرایدی
+            لیست دوره‌های دارای تخفیف کمپین
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -292,7 +306,7 @@ const BlackFridaySettings = () => {
         </CardContent>
       </Card>
 
-      <BlackFridayServicesManager />
+      <BlackFridayServicesManager campaign={campaign} />
     </div>
   );
 };

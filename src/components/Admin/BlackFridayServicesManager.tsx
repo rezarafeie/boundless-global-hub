@@ -11,12 +11,13 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Trash2, Plus } from 'lucide-react';
 import { rafieiServices } from '@/data/rafieiServices';
+import type { CampaignTheme } from '@/lib/campaign';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null; sort_order: number; is_active: boolean };
+type Service = { id: string; title: string; description: string | null; url: string; discount_percentage: number; discount_code: string | null; sort_order: number; is_active: boolean; campaign?: string };
 const empty = { title: '', description: '', url: '', discount_percentage: 20, discount_code: '', sort_order: 0 };
 
-const BlackFridayServicesManager = () => {
+const BlackFridayServicesManager = ({ campaign }: { campaign: CampaignTheme }) => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [form, setForm] = useState(empty);
@@ -28,13 +29,13 @@ const BlackFridayServicesManager = () => {
   };
 
   const { data: services = [] } = useQuery({
-    queryKey: ['bf-services-admin', token],
+    queryKey: ['bf-services-admin', token, campaign.type],
     enabled: !!token,
     queryFn: async () => {
-      return (await call({ action: 'list' })) as Service[];
+      return ((await call({ action: 'list' })) as Service[]).filter((x) => (x.campaign || 'blackfriday') === campaign.type);
     },
   });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['bf-services-admin'] }); qc.invalidateQueries({ queryKey: ['bf-landing-services'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['bf-services-admin'] }); qc.invalidateQueries({ queryKey: ['bf-landing-services'] }); qc.invalidateQueries({ queryKey: ['campaign-services'] }); };
 
   const add = useMutation({
     mutationFn: async () => {
@@ -42,7 +43,7 @@ const BlackFridayServicesManager = () => {
       const pct = Math.min(100, Math.max(1, Math.round(Number(form.discount_percentage))));
       await call({ action: 'create', data: {
         title: form.title.trim(), description: form.description.trim() || null, url: form.url.trim(),
-        discount_percentage: pct, discount_code: form.discount_code.trim() || null, sort_order: Number(form.sort_order) || 0,
+        discount_percentage: pct, discount_code: form.discount_code.trim() || null, sort_order: Number(form.sort_order) || 0, campaign: campaign.type,
       } });
     },
     onSuccess: () => { setForm(empty); refresh(); toast({ title: 'سرویس اضافه شد' }); },
@@ -58,8 +59,8 @@ const BlackFridayServicesManager = () => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>تخفیف سرویس‌های گروه رفیعی</CardTitle>
-        <CardDescription>این سرویس‌ها در صفحه /blackfriday زیر دوره‌ها نمایش داده می‌شوند</CardDescription>
+        <CardTitle>تخفیف سرویس‌های گروه رفیعی · {campaign.name}</CardTitle>
+        <CardDescription>این سرویس‌ها فقط در صفحه کمپین {campaign.name} زیر دوره‌ها نمایش داده می‌شوند</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid gap-3 md:grid-cols-2">

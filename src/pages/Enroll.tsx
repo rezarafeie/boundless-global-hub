@@ -95,7 +95,7 @@ const Enroll: React.FC = () => {
   const [isOnPrelaunch, setIsOnPrelaunch] = useState(false);
   
   // Black Friday discount integration
-  const { isActive: isBlackFridayActive, getCourseDiscount } = useBlackFridayContext();
+  const { isActive: isBlackFridayActive, getCourseDiscount, campaign } = useBlackFridayContext();
   const [blackFridayDiscount, setBlackFridayDiscount] = useState<number>(0);
   
   const [formData, setFormData] = useState({
@@ -719,9 +719,9 @@ const Enroll: React.FC = () => {
                                 
                                 {/* Black Friday Badge */}
                                 {!isOnPrelaunch && !isOnSale && isBlackFridayActive && blackFridayDiscount > 0 && (
-                                  <div className="inline-flex items-center gap-2 mt-2 px-3 py-1 bg-gradient-to-r from-yellow-500 to-orange-500 text-black text-xs font-bold rounded-full">
+                                  <div className={`inline-flex items-center gap-2 mt-2 px-3 py-1 text-xs font-bold rounded-full ${campaign.type === 'yalda' ? 'bg-yalda-ruby text-yalda-cream' : 'bg-gradient-to-r from-yellow-500 to-orange-500 text-black'}`}>
                                     <Zap className="h-3 w-3 fill-current" />
-                                    BLACK FRIDAY - {blackFridayDiscount}% تخفیف
+                                    {campaign.badge} - {blackFridayDiscount}% تخفیف
                                   </div>
                                 )}
                                 

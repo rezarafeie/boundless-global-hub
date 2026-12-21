@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { campaignTheme } from '@/lib/campaign';
 
 export interface BlackFridaySettings {
   id: number;
   is_enabled: boolean;
   start_date: string;
   end_date: string;
+  campaign_type?: string;
   created_at: string;
   updated_at: string;
 }
@@ -29,7 +31,7 @@ export const useBlackFriday = () => {
         .single();
       
       if (error) throw error;
-      return data as BlackFridaySettings;
+      return data as unknown as BlackFridaySettings;
     },
   });
 
@@ -60,6 +62,7 @@ export const useBlackFriday = () => {
     settings,
     discounts,
     isActive,
+    campaign: campaignTheme(settings?.campaign_type),
     isLoading: settingsLoading || discountsLoading,
     getCourseDiscount,
   };

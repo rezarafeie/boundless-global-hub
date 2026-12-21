@@ -43,7 +43,7 @@ const navItems: NavItem[] = [
   { id: 'short-links', label: 'لینک‌های کوتاه', icon: Link },
   { id: 'discounts', label: 'کدهای تخفیف', icon: Percent },
   { id: 'emails', label: 'ایمیل‌ها', icon: Mail },
-  { id: 'blackfriday', label: 'بلک فرایدی', icon: Tag },
+  { id: 'blackfriday', label: 'کمپین', icon: Tag },
   { id: 'import', label: 'ورود داده', icon: Upload },
   { id: 'telegram', label: 'تلگرام', icon: MessageCircle },
   { id: 'info', label: 'اطلاعات سیستم', icon: Info },
@@ -641,8 +641,8 @@ const AdminSettingsPanel: React.FC = () => {
         return (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-semibold">بلک فرایدی</h2>
-              <p className="text-muted-foreground mt-1">تنظیمات کمپین بلک فرایدی</p>
+              <h2 className="text-2xl font-semibold">کمپین</h2>
+              <p className="text-muted-foreground mt-1">کمپین فعال سایت (بلک فرایدی یا یلدا)، تخفیف دوره‌ها و سرویس‌ها</p>
             </div>
             <Card>
               <CardContent className="p-6">

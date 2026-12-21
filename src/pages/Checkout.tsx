@@ -12,7 +12,7 @@ const Checkout = () => {
   const { courseSlug } = useParams();
   const navigate = useNavigate();
   const { translations } = useLanguage();
-  const { isActive: isBlackFridayActive, settings: blackFridaySettings } = useBlackFridayContext();
+  const { isActive: isBlackFridayActive, settings: blackFridaySettings, campaign } = useBlackFridayContext();
 
   if (!courseSlug) {
     navigate("/");
@@ -47,14 +47,14 @@ const Checkout = () => {
     <MainLayout>
       {/* Black Friday Special Banner */}
       {isBlackFridayActive && blackFridaySettings?.end_date && (
-        <div className="bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 border-b-4 border-yellow-500/50 py-6">
+        <div className={campaign.type === "yalda" ? "bg-gradient-to-l from-yalda-night via-yalda-plum to-yalda-night border-b-4 border-yalda-ruby py-6" : "bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 border-b-4 border-yellow-500/50 py-6"}>
           <div className="container mx-auto px-4">
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right">
               <div className="flex items-center gap-3">
                 <Zap className="h-8 w-8 text-yellow-400 fill-yellow-400" />
                 <div>
                   <h2 className="text-2xl font-black text-white flex items-center gap-2">
-                    BLACK FRIDAY
+                    {campaign.badge}
                     <Sparkles className="h-5 w-5 text-yellow-400" />
                   </h2>
                   <p className="text-sm text-zinc-300">تخفیف ویژه برای ثبت‌نام</p>
@@ -69,7 +69,7 @@ const Checkout = () => {
       <div className="container py-16">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold mb-4">
-            {isBlackFridayActive ? '🔥 پرداخت با تخفیف ویژه بلک فرایدی' : 'خرید دوره'}
+            {isBlackFridayActive ? `پرداخت با تخفیف ویژه ${campaign.name}` : 'خرید دوره'}
           </h1>
           <p className="text-muted-foreground">
             {isBlackFridayActive 

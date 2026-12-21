@@ -14,7 +14,8 @@ const fa2 = (n: number) => new Intl.NumberFormat('fa-IR', { minimumIntegerDigits
 
 /** Minimal Black Friday price card for course landing pages. */
 const CourseDiscountBanner: React.FC<CourseDiscountBannerProps> = ({ discount, courseName, originalPrice }) => {
-  const { settings } = useBlackFridayContext();
+  const { settings, campaign } = useBlackFridayContext();
+  const yalda = campaign.type === 'yalda';
   const t = useCountdown(settings?.end_date);
   const discounted = originalPrice * (1 - discount / 100);
 
@@ -22,9 +23,13 @@ const CourseDiscountBanner: React.FC<CourseDiscountBannerProps> = ({ discount, c
     <div dir="rtl" className="rounded-3xl border border-border bg-card/70 backdrop-blur-xl p-6 md:p-8 mb-10">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full bg-foreground text-background text-[11px] font-black tracking-[0.2em]" dir="ltr">
-            BLACK FRIDAY
-          </span>
+          {yalda ? (
+            <span className="px-3 py-1 rounded-full bg-yalda-ruby text-yalda-cream text-xs font-black">🍉 جشنواره یلدا</span>
+          ) : (
+            <span className="px-3 py-1 rounded-full bg-foreground text-background text-[11px] font-black tracking-[0.2em]" dir="ltr">
+              BLACK FRIDAY
+            </span>
+          )}
           <span className="text-sm text-muted-foreground">{courseName}</span>
         </div>
         {!t.done && (
@@ -39,7 +44,7 @@ const CourseDiscountBanner: React.FC<CourseDiscountBannerProps> = ({ discount, c
         {originalPrice > 0 && (
           <span className="text-sm text-muted-foreground line-through mb-1.5">{fmt(originalPrice)}</span>
         )}
-        <span className="mr-auto px-3 py-1 rounded-full border border-foreground text-foreground text-sm font-bold">
+        <span className={`mr-auto px-3 py-1 rounded-full border text-sm font-bold ${yalda ? "border-yalda-ruby bg-yalda-ruby text-yalda-cream" : "border-foreground text-foreground"}`}>
           {fmt(discount)}٪ تخفیف
         </span>
       </div>

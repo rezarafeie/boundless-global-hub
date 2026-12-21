@@ -49,7 +49,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
   // Public content shares one section grid; operational screens keep their own layouts.
   const publicContentPath = location.pathname.replace(/^\/en(?=\/|$)/, '') || '/';
   const hasPublicSections = publicContentPath === '/' ||
-    /^\/(courses(?:\/|$)|course$|free-courses$|paid-courses$|reza-rafiei$|about$|contact$|blog(?:\/|$)|magazine(?:\/|$)|blackfriday$|job$|internship$|ir-class$|rescue$)/.test(publicContentPath);
+    /^\/(courses(?:\/|$)|course$|free-courses$|paid-courses$|reza-rafiei$|about$|contact$|blog(?:\/|$)|magazine(?:\/|$)|blackfriday$|yalda$|job$|internship$|ir-class$|rescue$)/.test(publicContentPath);
   
   // Calculate dynamic top padding based on notifications - more precise calculation
   const dynamicTopPadding = hasBannerNotifications ? `${headerHeight + totalHeight}px` : `${headerHeight}px`;

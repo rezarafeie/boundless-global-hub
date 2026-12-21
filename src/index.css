@@ -314,6 +314,12 @@ img {
   .bubble-own { box-shadow: 0 1px 2px hsl(var(--bubble-shadow)); }
 }
 
+:root { --yalda-night: 345 48% 6%; --yalda-plum: 342 55% 12%; --yalda-ruby: 348 80% 44%; --yalda-ruby-deep: 348 72% 26%; --yalda-gold: 40 78% 64%; --yalda-cream: 36 60% 93%; --yalda-leaf: 148 42% 34%; }
+@keyframes yalda-seed { 0%, 100% { transform: translateY(0) scale(1); opacity: .55; } 50% { transform: translateY(-14px) scale(1.15); opacity: 1; } }
+.yalda-seed { animation: yalda-seed 5s ease-in-out infinite; }
+@keyframes yalda-flicker { 0%, 100% { opacity: .55; } 45% { opacity: .9; } 60% { opacity: .65; } }
+.yalda-glow { animation: yalda-flicker 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .yalda-seed, .yalda-glow { animation: none; } }
 @keyframes bf-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .bf-marquee { animation: bf-marquee 28s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .bf-marquee { animation: none; } }

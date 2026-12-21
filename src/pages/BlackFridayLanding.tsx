@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpLeft, Copy, Check, Plus, Sparkles, Flame } from "lucide-react";
 import { rafieiServices } from "@/data/rafieiServices";
@@ -156,7 +156,7 @@ const ServiceTile = ({ s }: { s: Service }) => {
 };
 
 const BlackFridayLanding: React.FC = () => {
-  const { isActive, settings } = useBlackFridayContext();
+  const { isActive, settings, campaign } = useBlackFridayContext();
   const t = useCountdown(settings?.end_date);
 
   const { data: rows = [] } = useQuery({
@@ -191,7 +191,7 @@ const BlackFridayLanding: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("black_friday_services").select("id, title, description, url, discount_percentage, discount_code")
-        .eq("is_active", true).order("sort_order").order("created_at");
+        .eq("is_active", true).eq("campaign", "blackfriday").order("sort_order").order("created_at");
       if (error) throw error;
       return (data || []) as Service[];
     },
@@ -250,6 +250,8 @@ const BlackFridayLanding: React.FC = () => {
   const reveal = (id: string) => { setPicked((p) => (p.includes(id) ? p : [...p, id])); document.getElementById(`deal-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 
   useEffect(() => { document.title = "بلک فرایدی | آکادمی رفیعی"; }, []);
+
+  if (campaign.type !== "blackfriday") return <Navigate to={campaign.path} replace />;
 
   return (
     <MainLayout>

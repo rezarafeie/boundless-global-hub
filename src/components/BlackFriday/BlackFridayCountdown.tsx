@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useBlackFridayContext } from '@/contexts/BlackFridayContext';
 
 interface BlackFridayCountdownProps {
   endDate: string;
@@ -7,6 +8,8 @@ interface BlackFridayCountdownProps {
 }
 
 const BlackFridayCountdown: React.FC<BlackFridayCountdownProps> = ({ endDate, className = '' }) => {
+  const { campaign } = useBlackFridayContext();
+  const tone = campaign.type === 'yalda' ? 'bg-gradient-to-b from-yalda-ruby to-yalda-deep text-yalda-cream' : 'bg-gradient-to-b from-yellow-500 to-yellow-600 text-black';
   const [timeLeft, setTimeLeft] = useState({
     days: 0,
     hours: 0,
@@ -49,7 +52,7 @@ const BlackFridayCountdown: React.FC<BlackFridayCountdownProps> = ({ endDate, cl
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: index * 0.1 }}
-          className="flex flex-col items-center bg-gradient-to-b from-yellow-500 to-yellow-600 text-black rounded-lg p-2 md:p-4 min-w-[60px] md:min-w-[80px] shadow-xl"
+          className={`flex flex-col items-center ${tone} rounded-lg p-2 md:p-4 min-w-[60px] md:min-w-[80px] shadow-xl`}
         >
           <motion.span
             key={unit.value}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useBlackFridayContext } from '@/contexts/BlackFridayContext';
 
 interface BlackFridayBadgeProps {
   discount?: number;
@@ -8,6 +9,16 @@ interface BlackFridayBadgeProps {
 }
 
 const BlackFridayBadge: React.FC<BlackFridayBadgeProps> = ({ discount, className = '' }) => {
+  const { campaign } = useBlackFridayContext();
+  if (campaign.type === 'yalda') {
+    return (
+      <span dir="rtl" className={`inline-flex items-center gap-1.5 rounded-full bg-yalda-ruby px-3 py-1.5 font-bold text-yalda-cream shadow-lg ${className}`}>
+        <span aria-hidden>🍉</span>
+        <span>یلدا</span>
+        {discount ? <span className="rounded-full bg-yalda-night px-2 py-0.5 text-sm text-yalda-gold">{new Intl.NumberFormat('fa-IR').format(discount)}٪</span> : null}
+      </span>
+    );
+  }
   return (
     <motion.div
       initial={{ scale: 0.9, opacity: 0 }}

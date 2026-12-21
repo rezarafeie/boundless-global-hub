@@ -8,6 +8,7 @@ const svc = z.object({
   discount_percentage: z.number().int().min(1).max(100),
   discount_code: z.string().trim().max(100).nullable().optional(),
   sort_order: z.number().int().optional(), is_active: z.boolean().optional(),
+  campaign: z.enum(['blackfriday', 'yalda']).optional(),
 });
 const body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }),
