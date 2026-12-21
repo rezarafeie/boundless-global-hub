@@ -160,7 +160,7 @@
 - [x] Verify 12 rate/payment tests, transactional persistence/ticket regression, real scheduler HTTP 200 updating all 7 dollar courses, real checkout primary rate and independent fallback with primary blocked; no actual payment was made
 
 ## Yalda campaign
-- [ ] Turn the Black Friday admin section into a general campaign section with a Yalda type
-- [ ] Yalda top strip, course badges/price cards and /yalda landing
-- [ ] Yalda offers: Boundless Start 50%, Smart Pack and Iran 40%, Exchange and EatFit 50%; Boundless Network 50% waits on its link
-- [ ] Campaign stays switched off until the site is published (old published code would show the Black Friday strip)
+- [x] Turn the Black Friday admin section into a general campaign section with a Yalda type
+- [x] Yalda top strip, course badges/price cards and /yalda landing
+- [x] Yalda offers: Boundless Start 50%, Smart Pack and Iran 40%, Exchange and EatFit 50%; Boundless Network 50% (t.me/getbnbot)
+- [ ] Owner publishes the site, then switches the campaign on in admin (the currently published version would show the Black Friday strip)
