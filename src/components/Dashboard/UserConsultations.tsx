@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns-jalali';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { consultationInstant, consultationDateLabel } from '@/lib/consultationTime';
 
 interface ConsultationBooking {
   id: string;
@@ -92,7 +93,7 @@ const UserConsultations: React.FC<UserConsultationsProps> = ({ showActiveOnly = 
       const active = allBookings.find(booking => {
         if (!booking.slot) return false;
         if (!['pending', 'confirmed'].includes(booking.status)) return false;
-        const slotDateTime = new Date(`${booking.slot.date}T${booking.slot.end_time}`);
+        const slotDateTime = consultationInstant(booking.slot.date, booking.slot.end_time);
         return slotDateTime > now;
       });
       
@@ -109,7 +110,7 @@ const UserConsultations: React.FC<UserConsultationsProps> = ({ showActiveOnly = 
   
   const formatDatePersian = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'EEEE d MMMM yyyy');
+      return consultationDateLabel(dateStr);
     } catch {
       return dateStr;
     }

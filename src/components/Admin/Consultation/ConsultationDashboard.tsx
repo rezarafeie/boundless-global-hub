@@ -27,6 +27,7 @@ import { format } from 'date-fns-jalali';
 import ConsultationDetailsPanel from './ConsultationDetailsPanel';
 import ConsultationCRMDialog from './ConsultationCRMDialog';
 import ConsultationAnalytics from './ConsultationAnalytics';
+import { consultationInstant, consultationDateLabel, tehranDate } from '@/lib/consultationTime';
 
 interface ConsultationBooking {
   id: string;
@@ -114,8 +115,8 @@ const ConsultationDashboard: React.FC = () => {
 
   // Stats calculations
   const stats = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const today = tehranDate();
+    const weekAgo = tehranDate(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000));
     
     const todayBookings = bookings.filter(b => b.slot?.date === today);
     const weekBookings = bookings.filter(b => b.slot?.date && b.slot.date >= weekAgo);
@@ -136,8 +137,8 @@ const ConsultationDashboard: React.FC = () => {
     return bookings
       .filter(b => b.status === 'confirmed' && b.slot)
       .sort((a, b) => {
-        const dateA = new Date(`${a.slot!.date}T${a.slot!.start_time}`);
-        const dateB = new Date(`${b.slot!.date}T${b.slot!.start_time}`);
+        const dateA = consultationInstant(a.slot!.date, a.slot!.start_time);
+        const dateB = consultationInstant(b.slot!.date, b.slot!.start_time);
         return dateA.getTime() - dateB.getTime();
       })
       .slice(0, 20);
@@ -161,7 +162,7 @@ const ConsultationDashboard: React.FC = () => {
   }, [bookings, statusFilter, dateFilter, searchTerm, typeFilter]);
 
   const getTimeRemaining = (date: string, time: string) => {
-    const sessionTime = new Date(`${date}T${time}`);
+    const sessionTime = consultationInstant(date, time);
     const diff = sessionTime.getTime() - now.getTime();
     
     if (diff < 0) return { text: 'گذشته', isUpcoming: false, isPast: true };
@@ -287,7 +288,7 @@ const ConsultationDashboard: React.FC = () => {
 
   const formatDate = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'yyyy/MM/dd');
+      return consultationDateLabel(dateStr);
     } catch {
       return dateStr;
     }
@@ -573,7 +574,7 @@ const ConsultationDashboard: React.FC = () => {
                         </div>
                         {booking.reminder_sent_at && (
                           <p className="text-xs text-green-600 mt-2">
-                            یادآوری ارسال شده: {format(new Date(booking.reminder_sent_at), 'HH:mm - yyyy/MM/dd')}
+                            یادآوری ارسال شده: {new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'short', timeStyle: 'short' }).format(new Date(booking.reminder_sent_at))}
                           </p>
                         )}
                       </div>

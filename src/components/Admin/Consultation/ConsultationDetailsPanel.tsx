@@ -21,6 +21,7 @@ import {
 import { format } from 'date-fns-jalali';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface ConsultationBooking {
   id: string;
@@ -56,6 +57,7 @@ interface Props {
 }
 
 const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onOpenCRM, onRefresh }) => {
+  const { token } = useAuth();
   const [isEditingStatus, setIsEditingStatus] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
@@ -71,6 +73,13 @@ const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onO
 
       if (error) throw error;
 
+      if (['confirmed', 'cancelled', 'pending'].includes(newStatus)) {
+        const calendar = await supabase.functions.invoke('consultation-calendar', {
+          body: { booking_id: booking.id },
+          headers: token ? { 'x-session-token': token } : undefined,
+        });
+        if (calendar.error || calendar.data?.error) toast.error('وضعیت ذخیره شد، اما گوگل کلندر همگام نشد؛ دوباره همین وضعیت را انتخاب کنید.');
+      }
       toast.success('وضعیت با موفقیت تغییر کرد');
       setIsEditingStatus(false);
       onRefresh();
@@ -85,7 +94,7 @@ const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onO
 
   const formatDate = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'yyyy/MM/dd');
+      return new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(`${dateStr}T12:00:00+03:30`));
     } catch {
       return dateStr;
     }
@@ -93,7 +102,7 @@ const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onO
 
   const formatDateTime = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'HH:mm - yyyy/MM/dd');
+      return new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(dateStr));
     } catch {
       return dateStr;
     }

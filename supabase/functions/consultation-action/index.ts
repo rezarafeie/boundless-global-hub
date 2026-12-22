@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { syncConsultationCalendar } from '../_shared/consultation-calendar.ts';
 
 // Persian date formatting
 const persianWeekDays = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
@@ -48,7 +49,7 @@ serve(async (req) => {
     const token = url.searchParams.get('token');
     const action = url.searchParams.get('action');
     
-    console.log('Processing consultation action:', { token, action });
+    console.log('Processing consultation action:', action);
     
     if (!token || !action) {
       return new Response(
@@ -89,6 +90,13 @@ serve(async (req) => {
     // Check if already processed
     const alreadyDone = booking.status === 'cancelled' || (booking.status === 'confirmed' && action !== 'cancel') || (action === 'cancel' && booking.status !== 'confirmed');
     if (alreadyDone) {
+      if ((booking.status === 'confirmed' && action === 'approve') || (booking.status === 'cancelled' && action !== 'approve')) {
+        try { await syncConsultationCalendar(supabase, booking.id); }
+        catch (error) {
+          console.error('Calendar sync failed:', error);
+          return new Response(generateHtmlResponse('وضعیت ذخیره شده؛ تقویم همگام نشد', 'تغییر در گوگل کلندر انجام نشد. برای تلاش مجدد همین لینک را باز کنید.', 'warning'), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } });
+        }
+      }
       return new Response(
         generateHtmlResponse(
           'قبلاً پردازش شده',
@@ -123,6 +131,10 @@ serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } }
       );
     }
+
+    let calendarFailed = false;
+    try { await syncConsultationCalendar(supabase, booking.id); }
+    catch (error) { calendarFailed = true; console.error('Calendar sync failed:', error); }
 
     // Mark slot as available if rejected
     if (action !== 'approve') {
@@ -222,9 +234,9 @@ serve(async (req) => {
 
     return new Response(
       generateHtmlResponse(
-        action === 'approve' ? 'تایید شد ✓' : 'لغو شد ✗',
-        message,
-        action === 'approve' ? 'success' : 'cancelled'
+        calendarFailed ? 'وضعیت ذخیره شد؛ تقویم همگام نشد' : action === 'approve' ? 'تایید شد ✓' : 'لغو شد ✗',
+        calendarFailed ? `${message} ثبت تغییر در گوگل کلندر انجام نشد؛ دوباره همین لینک را باز کنید.` : message,
+        calendarFailed ? 'warning' : action === 'approve' ? 'success' : 'cancelled'
       ),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } }
     );

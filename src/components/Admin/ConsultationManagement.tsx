@@ -30,6 +30,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns-jalali';
 import { useAuth } from '@/contexts/AuthContext';
+import { consultationDateLabel } from '@/lib/consultationTime';
 import ConsultationDashboard from './Consultation/ConsultationDashboard';
 
 interface ConsultationSlot {
@@ -69,7 +70,7 @@ interface ConsultationSettings {
 }
 
 const ConsultationManagement: React.FC = () => {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { toast } = useToast();
   
   const [loading, setLoading] = useState(true);
@@ -273,6 +274,12 @@ const ConsultationManagement: React.FC = () => {
       if (error) throw error;
       
       // Trigger webhook
+      const calendar = await supabase.functions.invoke('consultation-calendar', {
+        body: { booking_id: selectedBooking.id },
+        headers: token ? { 'x-session-token': token } : undefined,
+      });
+      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره تأیید شد؛ ثبت در گوگل کلندر انجام نشد', description: 'برای تلاش مجدد از لینک تأیید تلگرام استفاده کنید.', variant: 'destructive' });
+
       if (settings.webhook_url) {
         await supabase.functions.invoke('consultation-webhook', {
           body: {
@@ -314,6 +321,12 @@ const ConsultationManagement: React.FC = () => {
       if (error) throw error;
       
       // Send webhook for rejection
+      const calendar = await supabase.functions.invoke('consultation-calendar', {
+        body: { booking_id: bookingId },
+        headers: token ? { 'x-session-token': token } : undefined,
+      });
+      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره لغو شد؛ حذف از گوگل کلندر انجام نشد', variant: 'destructive' });
+
       if (settings.webhook_url) {
         try {
           await supabase.functions.invoke('consultation-webhook', {
@@ -407,7 +420,7 @@ const ConsultationManagement: React.FC = () => {
 
   const formatDate = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'yyyy/MM/dd');
+      return consultationDateLabel(dateStr);
     } catch {
       return dateStr;
     }

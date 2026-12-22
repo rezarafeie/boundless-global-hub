@@ -170,3 +170,9 @@
 - [x] Edit campaign-only course title/description/code and final price through the shared discount source, keeping checkout consistent
 - [x] Verify 7 validation/price tests, fixture editor save and Yalda desktop/mobile rendering, live unauthorized write 403 and restricted DB grants; no live offers changed
 - [ ] Verify a real signed-in admin save and actual payment (external Supabase cannot mint an admin session; fixture save/display and shared payment calculation verified)
+
+## Consultation Google Calendar
+- [x] Connect and verify rerafeie@gmail.com calendar ownership
+- [x] Add secure idempotent calendar synchronization to Telegram and panel approval/cancellation paths using Tehran time
+- [x] Verify 8 policy tests, deployed real calendar readback, repeated sync with one event, unauthorized 403 and actual time helpers under Los Angeles/Tokyo/Tehran device zones
+- [ ] Verify signed-in panel approval and cancellation UI (requires an actual admin browser session; external Supabase cannot mint one here)

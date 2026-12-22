@@ -22,6 +22,7 @@ import { format } from 'date-fns-jalali';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Layout/Header';
+import { tehranDate, consultationDateLabel } from '@/lib/consultationTime';
 
 interface ConsultationSlot {
   id: string;
@@ -130,7 +131,7 @@ const ConsultationBooking: React.FC = () => {
     setLoading(true);
     try {
       // Fetch all future slots
-      const today = new Date().toISOString().split('T')[0];
+      const today = tehranDate();
       const { data: slotsData } = await supabase
         .from('consultation_slots')
         .select('*')
@@ -241,7 +242,7 @@ const ConsultationBooking: React.FC = () => {
   
   const formatDatePersian = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), 'EEEE d MMMM');
+      return consultationDateLabel(dateStr);
     } catch {
       return dateStr;
     }
