@@ -9,6 +9,7 @@ interface Enrollment {
   admin_notes: string | null;
   manual_payment_status: string | null;
   course_id: string;
+  courses: { slug: string } | null;
 }
 
 const EnrollReject: React.FC = () => {
@@ -29,7 +30,7 @@ const EnrollReject: React.FC = () => {
       try {
         const { data, error } = await supabase
           .from('enrollments')
-          .select('id, admin_notes, manual_payment_status, course_id')
+          .select('id, admin_notes, manual_payment_status, course_id, courses(slug)')
           .eq('id', orderId)
           .single();
 
@@ -46,8 +47,8 @@ const EnrollReject: React.FC = () => {
   }, [orderId]);
 
   const handleRetry = () => {
-    if (enrollment?.course_id) {
-      navigate(`/enroll?course=${enrollment.course_id}`);
+    if (enrollment?.courses?.slug) {
+      navigate(`/enroll?course=${encodeURIComponent(enrollment.courses.slug)}`);
     } else {
       navigate('/');
     }

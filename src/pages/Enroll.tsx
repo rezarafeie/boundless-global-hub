@@ -17,11 +17,11 @@ import ManualPaymentSection, { type PaymentMethod } from '@/components/ManualPay
 import { TetherlandService } from '@/lib/tetherlandService';
 import DiscountSection from '@/components/DiscountSection';
 import { IPDetectionService } from '@/lib/ipDetectionService';
-import EnrollmentCountdown from '@/components/EnrollmentCountdown';
 import SaleBadge from '@/components/SaleBadge';
 import PrelaunchBadge from '@/components/PrelaunchBadge';
 import SaleCountdownTimer from '@/components/SaleCountdownTimer';
-import { campaignPrice } from '@/lib/campaignCardPrice';
+import { checkoutPrice } from '@/lib/checkoutPrice';
+import { readCheckoutDraft, saveCheckoutDraft } from '@/lib/checkoutDraft';
 import { useBlackFridayContext } from '@/contexts/BlackFridayContext';
 
 interface Course {
@@ -79,7 +79,6 @@ const Enroll: React.FC = () => {
     if (method === 'rafieipay') return { fnName: 'rafieipay-request' };
     if (method === 'rafieipay_zibal') return { fnName: 'rafieipay-request', gateway: 'zibal' };
     if (method === 'rafieipay_zarinpal') return { fnName: 'rafieipay-request', gateway: 'zarinpal' };
-    if (method === 'rafieipay_crypto') return { fnName: 'rafieipay-request', gateway: 'crypto' };
     if (method === 'rafieipay_snapppay') return { fnName: 'rafieipay-request', gateway: 'snapppay' };
     return { fnName: 'zarinpal-request' };
   };
@@ -87,7 +86,6 @@ const Enroll: React.FC = () => {
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
   const [loadingExchangeRate, setLoadingExchangeRate] = useState(false);
   const [discountedPrice, setDiscountedPrice] = useState<number | null>(null);
-  const [discountAmount, setDiscountAmount] = useState<number>(0);
   const [isIranianIP, setIsIranianIP] = useState<boolean | null>(null);
   const [showVPNWarning, setShowVPNWarning] = useState(false);
   const [salePrice, setSalePrice] = useState<number | null>(null);
@@ -110,6 +108,31 @@ const Enroll: React.FC = () => {
   // Calculate if the course is free (considering all discount types including Black Friday)
   const isFree = course?.price === 0 || test?.price === 0 || discountedPrice === 0 || salePrice === 0 || prelaunchPrice === 0 || 
     (blackFridayDiscount >= 100 && isBlackFridayActive);
+
+  // One amount for the price box, the pay button, card-to-card and the gateway.
+  const basePrice = test
+    ? test.price
+    : course?.use_dollar_price && finalRialPrice ? finalRialPrice : course?.price || 0;
+  const payableAmount = checkoutPrice({
+    base: basePrice,
+    couponPrice: discountedPrice,
+    campaignPercent: course && isBlackFridayActive ? blackFridayDiscount : 0,
+    prelaunchPrice: course && isOnPrelaunch ? prelaunchPrice : null,
+    salePrice: course && isOnSale ? salePrice : null,
+  });
+
+  // Restore what this visitor typed before leaving for the gateway.
+  useEffect(() => {
+    const draft = readCheckoutDraft();
+    if (!draft) return;
+    setFormData(prev => ({
+      firstName: prev.firstName || draft.firstName,
+      lastName: prev.lastName || draft.lastName,
+      email: prev.email || draft.email,
+      phone: prev.phone || draft.phone,
+      countryCode: prev.phone ? prev.countryCode : draft.countryCode,
+    }));
+  }, []);
 
   useEffect(() => {
     if (courseSlug) {
@@ -397,13 +420,14 @@ const Enroll: React.FC = () => {
     }
 
     console.log('✅ Starting submission process...');
+    saveCheckoutDraft(formData);
     setSubmitting(true);
     
     try {
       // Handle test enrollment
       if (test) {
         // Calculate final payment amount for test (considering discounts)
-        const finalTestPrice = discountedPrice !== null ? discountedPrice : test.price;
+        const finalTestPrice = payableAmount;
         
         const testEnrollmentData = {
           test_id: test.id,
@@ -522,30 +546,6 @@ const Enroll: React.FC = () => {
         }
       } else if (course) {
         // Paid course - proceed with Zarinpal payment
-        // CRITICAL: Always prioritize sale price when active
-        let basePrice = course.use_dollar_price && finalRialPrice 
-          ? finalRialPrice 
-          : course.price;
-        
-        let paymentAmount = basePrice;
-        
-        // A live campaign uses the same rounded price as its campaign card.
-        if (isBlackFridayActive && blackFridayDiscount > 0) {
-          paymentAmount = campaignPrice(basePrice, blackFridayDiscount);
-        } else if (isOnPrelaunch && prelaunchPrice !== null) {
-          paymentAmount = prelaunchPrice;
-          console.log('🚀 PRE-LAUNCH ACTIVE - Using pre-launch price for payment:', prelaunchPrice);
-        } else if (isOnSale && salePrice !== null) {
-          paymentAmount = salePrice;
-          console.log('🏷️ SALE ACTIVE - Using sale price for payment:', salePrice);
-
-        } else if (discountedPrice !== null) {
-          paymentAmount = discountedPrice;
-          console.log('🎯 Using discount price for payment:', discountedPrice);
-        } else {
-          console.log('💰 Using base price for payment:', basePrice);
-        }
-          
         const { fnName, gateway: rpGateway } = resolvePaymentTarget(paymentMethod);
         const response = await supabase.functions.invoke(fnName, {
           body: {
@@ -556,7 +556,7 @@ const Enroll: React.FC = () => {
             phone: formData.phone,
             countryCode: formData.countryCode,
             userId: user?.id ?? null,
-            customAmount: paymentAmount, // Pass the calculated amount
+            customAmount: payableAmount, // Same amount the visitor sees
             gateway: rpGateway
           }
         });
@@ -691,31 +691,12 @@ const Enroll: React.FC = () => {
                              ) : (
                                <>
                                   <span className="text-3xl font-bold bg-gradient-to-r from-primary to-foreground bg-clip-text text-transparent">
-                                     {test 
-                                       ? (discountedPrice !== null ? formatPrice(discountedPrice) : formatPrice(test.price))
-                                      : isBlackFridayActive && blackFridayDiscount > 0 && course
-                                        ? formatPrice(campaignPrice(course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price, blackFridayDiscount))
-                                      : isOnPrelaunch && prelaunchPrice !== null
-                                        ? formatPrice(prelaunchPrice)
-                                        : isOnSale && salePrice !== null
-                                          ? formatPrice(salePrice)
-
-                                          : discountedPrice !== null 
-                                            ? formatPrice(discountedPrice)
-                                            : course?.use_dollar_price && finalRialPrice 
-                                              ? TetherlandService.formatIRRAmount(finalRialPrice) + ' تومان'
-                                              : formatPrice(course?.price || 0)
-                                    }
+                                     {formatPrice(payableAmount)}
                                  </span>
                                   {/* Show original price if discounted */}
-                                  {((test && discountAmount > 0) || (!test && (isOnPrelaunch && prelaunchPrice !== null || isOnSale && salePrice !== null || (isBlackFridayActive && blackFridayDiscount > 0) || discountAmount > 0))) && (
+                                  {payableAmount < basePrice && (
                                      <div className="text-sm text-muted-foreground line-through mt-1">
-                                       {test 
-                                         ? formatPrice(test.price)
-                                         : course?.use_dollar_price && finalRialPrice 
-                                           ? TetherlandService.formatIRRAmount(finalRialPrice) + ' تومان'
-                                           : formatPrice(course?.price || 0)
-                                       }
+                                       {formatPrice(basePrice)}
                                      </div>
                                   )}
                                 
@@ -1055,10 +1036,7 @@ const Enroll: React.FC = () => {
                            formData={formData}
                            onPaymentMethodChange={setPaymentMethod}
                            selectedMethod={paymentMethod}
-                           finalRialPrice={finalRialPrice}
-                           discountedPrice={discountedPrice}
-                           salePrice={salePrice}
-                           isOnSale={isOnSale}
+                           payableAmount={payableAmount}
                          />
 
                           {/* Discount Section - Show for both paid courses and tests */}
@@ -1068,8 +1046,7 @@ const Enroll: React.FC = () => {
                               testId={test?.id}
                               originalPrice={test ? test.price : (finalRialPrice || course?.price || 0)}
                               onDiscountApplied={(discountAmount, finalPrice) => {
-                                setDiscountAmount(discountAmount);
-                                setDiscountedPrice(finalPrice);
+                                setDiscountedPrice(discountAmount > 0 ? finalPrice : null);
                               }}
                             />
                           )}
@@ -1111,38 +1088,7 @@ const Enroll: React.FC = () => {
                         ) : (
                            <>
                                 <CreditCard className="h-6 w-6 ml-2" />
-                                {(paymentMethod === 'snapppay' || paymentMethod === 'digipay' || paymentMethod === 'rafieipay_snapppay') ? 'پرداخت اقساطی ' : 'پرداخت آنلاین '} {(() => {
-                                 // For tests
-                                 if (test) {
-                                   return discountedPrice !== null ? formatPrice(discountedPrice) : formatPrice(test.price);
-                                 }
-                                 
-                                 // For courses - check coupon discount first (highest priority)
-                                 if (discountedPrice !== null) {
-                                   return formatPrice(discountedPrice);
-                                 }
-                                 
-                                 if (isBlackFridayActive && blackFridayDiscount > 0 && course) {
-                                   return formatPrice(campaignPrice(course.use_dollar_price && finalRialPrice ? finalRialPrice : course.price, blackFridayDiscount));
-                                 }
-                                 // Pre-launch price
-                                 if (isOnPrelaunch && prelaunchPrice !== null) {
-                                   return formatPrice(prelaunchPrice);
-                                 }
-                                 
-                                 // Sale price
-                                 if (isOnSale && salePrice !== null) {
-                                   return formatPrice(salePrice);
-                                 }
-                                 
-                                 // Dollar course regular price
-                                 if (course?.use_dollar_price && finalRialPrice) {
-                                   return TetherlandService.formatIRRAmount(finalRialPrice) + ' تومان';
-                                 }
-                                 
-                                 // Regular price
-                                 return formatPrice(course?.price || 0);
-                               })()}
+                                {(paymentMethod === 'snapppay' || paymentMethod === 'digipay' || paymentMethod === 'rafieipay_snapppay') ? 'پرداخت اقساطی ' : 'پرداخت آنلاین '} {formatPrice(payableAmount)}
                            </>
                          )}
                      </Button>
@@ -1158,21 +1104,6 @@ const Enroll: React.FC = () => {
                    <p className="text-sm text-muted-foreground">
                      تمامی پرداخت‌ها از طریق درگاه‌های امن و معتبر انجام می‌شود. اطلاعات شما محفوظ است.
                    </p>
-                 </div>
-
-                 {/* Enrollment Countdown */}
-                 <div className="mt-6 p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950/30 dark:to-red-950/30 rounded-lg border border-orange-200 dark:border-orange-800">
-                   <div className="flex items-center justify-center">
-                     <EnrollmentCountdown 
-                       onTimeUp={() => {
-                         toast({
-                           title: "⏰ زمان ثبت‌نام به پایان رسید",
-                           description: "لطفا صفحه را بروزرسانی کنید و مجددا تلاش کنید",
-                           variant: "destructive"
-                         });
-                       }}
-                     />
-                   </div>
                  </div>
               </CardContent>
             </Card>
