@@ -1834,14 +1834,18 @@ const EnrollSuccess: React.FC = () => {
                     variant="outline"
                     className="flex-1"
                   >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    تلاش مجدد
+                    <RefreshCw className="h-4 w-4 ml-2" />
+                    بررسی دوباره پرداخت
                   </Button>
                   <Button
-                    onClick={() => window.history.back()}
+                    onClick={() => {
+                      const item = courseSlug ? `course=${encodeURIComponent(courseSlug)}` : testSlug ? `test=${encodeURIComponent(testSlug)}` : '';
+                      if (item) window.location.href = `/enroll?${item}`;
+                      else window.history.back();
+                    }}
                     className="flex-1 bg-gradient-to-r from-primary to-foreground hover:from-primary/90 hover:to-foreground/90 text-primary-foreground"
                   >
-                    بازگشت
+                    {courseSlug || testSlug ? 'پرداخت دوباره یا با روش دیگر' : 'بازگشت'}
                   </Button>
                 </div>
 
