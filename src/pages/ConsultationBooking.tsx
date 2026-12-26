@@ -223,10 +223,11 @@ const ConsultationBooking: React.FC = () => {
         }
 
         // Telegram notification to admins/sales managers
-        supabase.functions.invoke('telegram-notify', {
+        const notice = await supabase.functions.invoke('telegram-notify', {
           body: { type: 'consultation_booking', booking_id: bookingData.id },
           headers: token ? { 'x-session-token': token } : undefined
-        }).catch(e => console.warn('telegram-notify failed:', e));
+        });
+        if (notice.error || notice.data?.sheet_error) toast({ title: 'رزرو ثبت شد؛ ارسال به شیت کامل نشد', description: 'مدیریت می‌تواند با تأیید مشاوره ارسال را دوباره انجام دهد.', variant: 'destructive' });
       }
       
       setBookingSuccess(true);

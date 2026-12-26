@@ -15,9 +15,11 @@ Deno.serve(async (req) => {
   const input = z.object({ booking_id: z.string().uuid(), sheet_only: z.boolean().optional() }).strict().safeParse(await req.json().catch(() => null));
   if (!input.success) return json({ error: 'شناسه مشاوره نامعتبر است' }, 400);
   try {
-    const sheet = await syncConsultationSheet(client, input.data.booking_id);
-    if (input.data.sheet_only) return json({ sheet });
-    return json({ ...await syncConsultationCalendar(client, input.data.booking_id), sheet });
+    if (input.data.sheet_only) return json({ sheet: await syncConsultationSheet(client, input.data.booking_id) });
+    const [sheet, calendar] = await Promise.allSettled([syncConsultationSheet(client, input.data.booking_id), syncConsultationCalendar(client, input.data.booking_id)]);
+    const failures = [sheet, calendar].filter(r => r.status === 'rejected').map(r => String((r as PromiseRejectedResult).reason));
+    if (failures.length) return json({ error: failures.join('; '), sheet: sheet.status === 'fulfilled' ? sheet.value : null, calendar: calendar.status === 'fulfilled' ? calendar.value : null }, 502);
+    return json({ ...(calendar as PromiseFulfilledResult<any>).value, sheet: (sheet as PromiseFulfilledResult<any>).value });
   }
   catch (error) { return json({ error: error instanceof Error ? error.message : 'ثبت در تقویم انجام نشد' }, 502); }
 });

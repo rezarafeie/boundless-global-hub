@@ -92,10 +92,14 @@ serve(async (req) => {
     const alreadyDone = booking.status === 'cancelled' || (booking.status === 'confirmed' && action !== 'cancel') || (action === 'cancel' && booking.status !== 'confirmed');
     if (alreadyDone) {
       if ((booking.status === 'confirmed' && action === 'approve') || (booking.status === 'cancelled' && action !== 'approve')) {
-        try { await syncConsultationSheet(supabase, booking.id); await syncConsultationCalendar(supabase, booking.id); }
+        try {
+          const results = await Promise.allSettled([syncConsultationSheet(supabase, booking.id), syncConsultationCalendar(supabase, booking.id)]);
+          const failed = results.find(r => r.status === 'rejected');
+          if (failed?.status === 'rejected') throw failed.reason;
+        }
         catch (error) {
           console.error('Calendar sync failed:', error);
-          return new Response(generateHtmlResponse('وضعیت ذخیره شده؛ تقویم همگام نشد', 'تغییر در گوگل کلندر انجام نشد. برای تلاش مجدد همین لینک را باز کنید.', 'warning'), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } });
+          return new Response(generateHtmlResponse('وضعیت ذخیره شده؛ شیت یا تقویم همگام نشد', 'همگام‌سازی شیت یا گوگل کلندر انجام نشد. برای تلاش مجدد همین لینک را باز کنید.', 'warning'), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } });
         }
       }
       return new Response(
@@ -134,7 +138,11 @@ serve(async (req) => {
     }
 
     let calendarFailed = false;
-    try { await syncConsultationSheet(supabase, booking.id); await syncConsultationCalendar(supabase, booking.id); }
+    try {
+          const results = await Promise.allSettled([syncConsultationSheet(supabase, booking.id), syncConsultationCalendar(supabase, booking.id)]);
+          const failed = results.find(r => r.status === 'rejected');
+          if (failed?.status === 'rejected') throw failed.reason;
+        }
     catch (error) { calendarFailed = true; console.error('Calendar sync failed:', error); }
 
     // Mark slot as available if rejected
@@ -235,8 +243,8 @@ serve(async (req) => {
 
     return new Response(
       generateHtmlResponse(
-        calendarFailed ? 'وضعیت ذخیره شد؛ تقویم همگام نشد' : action === 'approve' ? 'تایید شد ✓' : 'لغو شد ✗',
-        calendarFailed ? `${message} ثبت تغییر در گوگل کلندر انجام نشد؛ دوباره همین لینک را باز کنید.` : message,
+        calendarFailed ? 'وضعیت ذخیره شد؛ شیت یا تقویم همگام نشد' : action === 'approve' ? 'تایید شد ✓' : 'لغو شد ✗',
+        calendarFailed ? `${message} ثبت تغییر در شیت یا گوگل کلندر انجام نشد؛ دوباره همین لینک را باز کنید.` : message,
         calendarFailed ? 'warning' : action === 'approve' ? 'success' : 'cancelled'
       ),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } }

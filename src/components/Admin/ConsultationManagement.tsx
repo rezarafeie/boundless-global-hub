@@ -278,7 +278,7 @@ const ConsultationManagement: React.FC = () => {
         body: { booking_id: selectedBooking.id },
         headers: token ? { 'x-session-token': token } : undefined,
       });
-      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره تأیید شد؛ ثبت در گوگل کلندر انجام نشد', description: 'برای تلاش مجدد از لینک تأیید تلگرام استفاده کنید.', variant: 'destructive' });
+      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره تأیید شد؛ شیت یا تقویم همگام نشد', description: 'برای تلاش مجدد از لینک تأیید تلگرام استفاده کنید.', variant: 'destructive' });
 
       if (settings.webhook_url) {
         await supabase.functions.invoke('consultation-webhook', {
@@ -325,7 +325,7 @@ const ConsultationManagement: React.FC = () => {
         body: { booking_id: bookingId },
         headers: token ? { 'x-session-token': token } : undefined,
       });
-      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره لغو شد؛ حذف از گوگل کلندر انجام نشد', variant: 'destructive' });
+      if (calendar.error || calendar.data?.error) toast({ title: 'مشاوره لغو شد؛ شیت یا تقویم همگام نشد', variant: 'destructive' });
 
       if (settings.webhook_url) {
         try {

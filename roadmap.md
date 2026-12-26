@@ -184,6 +184,6 @@
 - [x] Six policy tests and both Deno entrypoint checks pass; challenge-api and challenge-cron deployed
 
 ## Consultation sheet recovery
-- [ ] Sync saved consultation status to the existing sheet independently of Telegram dedupe; confirmed maps to approve
-- [ ] Backfill missing recent consultations, repair existing statuses and verify readback without overwriting staff notes
-- [ ] Verify policy tests, deployed endpoints and unauthorized rejection
+- [x] Sync saved consultation status to the existing sheet independently of Telegram dedupe; confirmed maps to approve
+- [x] Backfill 14 missing consultations since December 22, repair 9 existing statuses; all 23 read back with no pending confirmed rows or duplicate booking IDs, staff notes preserved
+- [x] Verify 12 sheet/calendar policy tests, 3 deployed endpoints, live repeat sync with zero writes and unauthorized HTTP 403; signed-in admin/browser flow requires the owner session and frontend publishing
