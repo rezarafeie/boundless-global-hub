@@ -193,3 +193,8 @@
 - [x] Display the selected session's education/sales notes in both consultation details and CRM dialog, with Tehran timestamps and loading/error/empty states; preserve all saved records
 - [x] Keep search results visible when the upcoming queue is empty
 - [x] Five matching tests and browser fixture checks pass: search opens own note, changing session never shows the previous note, and CRM dialog displays the saved note; signed-in owner's full panel remains unverified
+
+## Consultation sheet status and ordering
+- [x] Confirmed appointments use approved; appointment date and time drive atomic whole-row sorting
+- [x] Corrected existing approve cell and sorted 23 recent appointments; readback confirmed 12 approved, date/time order and retained staff notes
+- [x] Ten sheet policy tests pass, including future sync and manually entered row barriers; all three function entrypoints typecheck
