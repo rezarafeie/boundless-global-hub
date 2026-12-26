@@ -467,7 +467,7 @@ const ConsultationDashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Queue Section */}
-        <Card className={consultationQueue.length > 0 ? "xl:col-span-7" : "xl:col-span-12"}>
+        <Card className="xl:col-span-7">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg flex items-center gap-2">
@@ -595,8 +595,7 @@ const ConsultationDashboard: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Results Section - Only show when queue has items */}
-        {consultationQueue.length > 0 && (
+        {/* Results are independent of upcoming consultations. */}
           <div className="xl:col-span-5">
             <Card>
               <CardHeader className="pb-3">
@@ -628,7 +627,6 @@ const ConsultationDashboard: React.FC = () => {
             </CardContent>
             </Card>
           </div>
-        )}
       </div>
 
       {/* Analytics Section */}

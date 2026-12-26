@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ConsultationNotes from './ConsultationNotes';
 import CallButton from '@/components/CallCenter/CallButton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -276,6 +277,9 @@ const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onO
               </div>
             </>
           )}
+
+          <Separator />
+          <ConsultationNotes key={booking.id} bookingId={booking.id} userId={booking.user_id} enabled={open} />
 
           {/* Confirmation Info */}
           {booking.confirmed_at && (

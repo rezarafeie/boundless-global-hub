@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { notesForConsultation } from './consultationNotes';
+const id = 'db6e9e1a-0417-47ed-919e-2197b0304a1c';
+const note = { id:'note-1',user_id:1752,type:'education_consultation',content:'مشاوره آموزشی\nیادداشت: یادداشت جلسه انجام‌شده\nمنبع: مشاوره (db6e9e1a)',created_at:'2026-12-23T08:22:53Z' };
+test('opening the completed consultation shows its saved educational note',()=>assert.deepEqual(notesForConsultation([note],id,1752),[note]));
+test('another session for the same user must not show this note',()=>assert.deepEqual(notesForConsultation([note],'92faaf49-e932-4e76-9238-e8c4f46923b3',1752),[]));
+test('another user or ordinary CRM note must not match',()=>{assert.deepEqual(notesForConsultation([note],id,999),[]);assert.deepEqual(notesForConsultation([{...note,type:'note'}],id,1752),[]);});
+test('sales and full booking references match exactly',()=>{const n={...note,type:'consultation',content:`یادداشت: فروش\nمنبع: مشاوره فروش (${id})`};assert.deepEqual(notesForConsultation([n],id,1752),[n]);});
+test('matching date or mentioning a reference outside the source line is not a link',()=>{assert.deepEqual(notesForConsultation([{...note,content:'یادداشت: روز 2026-12-23 (db6e9e1a)'}],id,1752),[]);assert.deepEqual(notesForConsultation([{...note,content:'منبع: مشاوره (db6e9e1aff)'}],id,1752),[]);});

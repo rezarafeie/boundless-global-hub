@@ -187,3 +187,9 @@
 - [x] Sync saved consultation status to the existing sheet independently of Telegram dedupe; confirmed maps to approve
 - [x] Backfill 14 missing consultations since December 22, repair 9 existing statuses; all 23 read back with no pending confirmed rows or duplicate booking IDs, staff notes preserved
 - [x] Verify 12 sheet/calendar policy tests, 3 deployed endpoints, live repeat sync with zero writes and unauthorized HTTP 403; signed-in admin/browser flow requires the owner session and frontend publishing
+
+## Consultation note visibility
+- [x] Confirm Maryam Hadadi's completed consultation note exists in crm_notes with the saved booking source reference
+- [x] Display the selected session's education/sales notes in both consultation details and CRM dialog, with Tehran timestamps and loading/error/empty states; preserve all saved records
+- [x] Keep search results visible when the upcoming queue is empty
+- [x] Five matching tests and browser fixture checks pass: search opens own note, changing session never shows the previous note, and CRM dialog displays the saved note; signed-in owner's full panel remains unverified

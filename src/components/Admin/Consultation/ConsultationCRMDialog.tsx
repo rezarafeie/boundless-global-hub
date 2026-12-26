@@ -10,6 +10,7 @@ import { Loader2, FileText, TrendingUp, User, Phone, GraduationCap, ShoppingCart
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import ConsultationNotes from './ConsultationNotes';
 import { enhancedWebhookManager } from '@/lib/enhancedWebhookManager';
 
 interface ConsultationBooking {
@@ -371,6 +372,8 @@ ${notes ? `یادداشت: ${notes}` : ''}
             <Badge className="bg-green-500/10 text-green-600">CRM ثبت شده</Badge>
           )}
         </div>
+
+        <ConsultationNotes key={booking.id} bookingId={booking.id} userId={booking.user_id} enabled={open} />
 
         {/* Step 1: Consultation Type Selection */}
         {consultationType === null && (
