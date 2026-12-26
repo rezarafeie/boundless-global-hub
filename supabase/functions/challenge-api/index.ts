@@ -6,7 +6,7 @@ import { fetchUsdTomanRate } from "../_shared/rafieipay.ts";
 import {
   loadStructure, syncParticipant, emitEvent, reportMetrics, recalcParticipant, completeMission,
   grantReward, participantStats, unlockedDay, currentDayNumber, dayWindow, selectVariant, processRewards,
-  processExpiredMissions, notifyCoachOfApplication, coachEmails, reviewApplication, applicationSummary,
+  processExpiredMissions, releasePaymentLock, notifyCoachOfApplication, coachEmails, reviewApplication, applicationSummary,
 } from "../_shared/challenge.ts";
 
 async function messengerStatus(ch: any, uid: number) {
@@ -32,24 +32,6 @@ const ZARINPAL_MERCHANT_ID = Deno.env.get("ZARINPAL_MERCHANT_ID") || "";
 
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-
-// Unlock a participant after a paid penalty (or admin waiver) and reopen the missed mission for 24h.
-async function releasePaymentLock(ch: any, p: any, lock: any, meta: Record<string, unknown>) {
-  const history = Array.isArray(p.profile?.payment_history) ? p.profile.payment_history : [];
-  const profile = { ...p.profile, payment_lock: null, payment_history: [...history, { ...lock, active: false, released_at: new Date().toISOString(), ...meta }] };
-  await supabase.from("challenge_participants").update({ profile }).eq("id", p.id);
-  p.profile = profile;
-  const refs: string[] = Array.isArray(lock.refs) && lock.refs.length ? lock.refs : [lock.ref];
-  const dayNums = refs.map((r) => Number(String(r ?? "").replace("day:", ""))).filter(Boolean);
-  let q = supabase.from("challenge_progress").select("id").eq("participant_id", p.id).eq("status", "missed");
-  q = dayNums.length ? q.in("day_number", dayNums) : q.order("day_number", { ascending: false }).limit(1);
-  const { data: rows } = await q;
-  for (const r of rows ?? []) {
-    await supabase.from("challenge_progress").update({ status: "available", missed_at: null, deadline_at: new Date(Date.now() + 24 * 3600000).toISOString() }).eq("id", r.id);
-  }
-  await recalcParticipant(ch, p);
-  await emitEvent(ch, p, "penalty_released", `penalty_released:${lock.at}`, { feedback: meta.paid ? "پرداخت جریمه تایید شد. به چالش برگشتی! ماموریت از دست رفته ۲۴ ساعت دیگر باز است." : "جریمه شما توسط مربی بخشیده شد. به چالش برگشتی!" });
-}
 
 const VISIBLE = ["scheduled", "active", "paused", "finished"];
 

@@ -6,6 +6,7 @@ import { supabase } from "./supabase.ts";
 import { sendMessage, tgCall } from "./telegram.ts";
 import { baleSendMessage, stripHtml } from "./bale.ts";
 import { sendEmail, sendSms } from "./support-followup.ts";
+import { keepMissedRefs, reopenDeadline, shouldMarkMissed } from "./challenge-policy.ts";
 
 export const HOUR = 3600_000;
 export const DAY = 24 * HOUR;
@@ -585,6 +586,59 @@ export async function syncParticipant(ch: Challenge, p: Participant, structure?:
   if ((ch as any).unlock_next_on_complete) await ensureProgress(ch, p, s);
 }
 
+// Unlock a participant after a paid penalty, a waiver or a corrected penalty.
+// Missed days of the lock, and days that ran out while the participant was
+// paused, reopen with one extra day each so they are not penalised again at once.
+export async function releasePaymentLock(ch: Challenge, p: Participant, lock: any, meta: Record<string, unknown>) {
+  const history = Array.isArray(p.profile?.payment_history) ? p.profile.payment_history : [];
+  const profile = { ...p.profile, payment_lock: null, payment_history: [...history, { ...lock, active: false, released_at: new Date().toISOString(), ...meta }] };
+  await supabase.from("challenge_participants").update({ profile }).eq("id", p.id);
+  p.profile = profile;
+  const now = Date.now();
+  const refs: string[] = Array.isArray(lock.refs) && lock.refs.length ? lock.refs : [lock.ref];
+  const dayNums = refs.map((r) => Number(String(r ?? "").replace("day:", ""))).filter(Boolean);
+  let q = supabase.from("challenge_progress").select("id, day_number, deadline_at").eq("participant_id", p.id).eq("status", "missed");
+  q = dayNums.length ? q.in("day_number", dayNums) : q.order("day_number", { ascending: false }).limit(1);
+  const [{ data: missedRows }, { data: pausedRows }] = await Promise.all([
+    q,
+    supabase.from("challenge_progress").select("id, day_number, deadline_at").eq("participant_id", p.id)
+      .in("status", ["available", "started"]).lt("deadline_at", new Date(now + DAY).toISOString()),
+  ]);
+  const missedIds = new Set((missedRows ?? []).map((r: any) => r.id));
+  const rows = [...(missedRows ?? []), ...(pausedRows ?? [])].sort((a: any, b: any) => a.day_number - b.day_number);
+  for (let i = 0; i < rows.length; i++) {
+    const r: any = rows[i];
+    const deadline_at = new Date(reopenDeadline(i, now, r.deadline_at ? Date.parse(r.deadline_at) : null)).toISOString();
+    await supabase.from("challenge_progress")
+      .update(missedIds.has(r.id) ? { status: "available", missed_at: null, deadline_at } : { deadline_at }).eq("id", r.id);
+  }
+  await recalcParticipant(ch, p);
+  const feedback = meta.paid
+    ? "پرداخت جریمه تایید شد. به چالش برگشتی! ماموریت‌های از دست رفته دوباره باز شدند."
+    : meta.corrected
+      ? "تمرین تو به‌موقع ثبت شده بود و جریمه برداشته شد. به چالش برگشتی!"
+      : "جریمه شما توسط مربی بخشیده شد. به چالش برگشتی!";
+  await emitEvent(ch, p, "penalty_released", `penalty_released:${lock.at}`, { feedback });
+}
+
+// A lock may only charge days that are still missed: when a charged day was
+// reopened or turned out to be handed in, drop it, and lift the lock when none is left.
+export async function reconcilePaymentLock(ch: Challenge, p: Participant) {
+  const lock = p.profile?.payment_lock;
+  if (!lock?.active) return;
+  const refs: string[] = Array.isArray(lock.refs) && lock.refs.length ? lock.refs : [lock.ref];
+  const { data: rows, error } = await supabase.from("challenge_progress").select("day_number")
+    .eq("participant_id", p.id).eq("status", "missed");
+  if (error || !rows) return; // never lift a penalty on a failed read
+  const kept = keepMissedRefs(refs, rows.map((r: any) => r.day_number));
+  if (kept.length === refs.length) return;
+  if (!kept.length) return await releasePaymentLock(ch, p, lock, { paid: false, corrected: true });
+  const unit = Number(lock.unit_usd ?? 1);
+  const profile = { ...p.profile, payment_lock: { ...lock, refs: kept, usd: unit * kept.length, authority: null, toman: null } };
+  await supabase.from("challenge_participants").update({ profile }).eq("id", p.id);
+  p.profile = profile;
+}
+
 // Reconcile expired missions from both cron and page/API reads. This also repairs
 // legacy participants whose required days before their join were stored as
 // `skipped`, which previously bypassed missed-day penalties forever.
@@ -596,6 +650,7 @@ export async function processExpiredMissions(
 ) {
   const s = structure ?? await loadStructure(ch.id);
   const dayById = new Map(s.days.map((d: any) => [d.id, d]));
+  await reconcilePaymentLock(ch, p);
   const { data: rows } = await supabase.from("challenge_progress").select("*")
     .eq("participant_id", p.id).in("status", [...OPEN, "skipped"]);
   let missed = 0;
@@ -607,7 +662,11 @@ export async function processExpiredMissions(
     // immediately when late joining isn't allowed, even if a custom deadline is later.
     const joinedDay = currentDayNumber(ch, Date.parse(p.joined_at)) || 1;
     const preJoin = row.day_number < joinedDay && !(ch as any).allow_join_after_start && ["available", "started", "skipped"].includes(row.status);
-    if (!preJoin && (!deadline || now <= deadline)) continue;
+    if (!shouldMarkMissed({
+      status: row.status, deadlineMs: deadline, nowMs: now, preJoin,
+      submittedMs: row.submitted_at ? Date.parse(row.submitted_at) : null,
+      locked: !!p.profile?.payment_lock?.active,
+    })) continue;
     // Optional days remain safely skippable. Required historical days must be
     // treated as missed so configured penalties are applied consistently.
     if (row.status === "skipped" && (day?.required === false || (ch as any).allow_join_after_start)) continue;
