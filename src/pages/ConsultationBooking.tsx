@@ -42,7 +42,7 @@ interface PendingBooking {
 }
 
 const ConsultationBooking: React.FC = () => {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, token, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   
@@ -224,7 +224,8 @@ const ConsultationBooking: React.FC = () => {
 
         // Telegram notification to admins/sales managers
         supabase.functions.invoke('telegram-notify', {
-          body: { type: 'consultation_booking', booking_id: bookingData.id }
+          body: { type: 'consultation_booking', booking_id: bookingData.id },
+          headers: token ? { 'x-session-token': token } : undefined
         }).catch(e => console.warn('telegram-notify failed:', e));
       }
       

@@ -182,3 +182,8 @@
 - [x] Stop new missed days during a payment lock; reconcile lock refs and reopen paused missions with staggered deadlines after release
 - [x] Repair four wrongly missed reviewed submissions, five timely revision submissions and 516 days penalised while locked; preserve genuine missed days, archive corrected locks and recalculate XP
 - [x] Six policy tests and both Deno entrypoint checks pass; challenge-api and challenge-cron deployed
+
+## Consultation sheet recovery
+- [ ] Sync saved consultation status to the existing sheet independently of Telegram dedupe; confirmed maps to approve
+- [ ] Backfill missing recent consultations, repair existing statuses and verify readback without overwriting staff notes
+- [ ] Verify policy tests, deployed endpoints and unauthorized rejection

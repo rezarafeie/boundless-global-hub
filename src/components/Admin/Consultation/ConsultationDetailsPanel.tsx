@@ -73,12 +73,12 @@ const ConsultationDetailsPanel: React.FC<Props> = ({ booking, open, onClose, onO
 
       if (error) throw error;
 
-      if (['confirmed', 'cancelled', 'pending'].includes(newStatus)) {
+      {
         const calendar = await supabase.functions.invoke('consultation-calendar', {
-          body: { booking_id: booking.id },
+          body: { booking_id: booking.id, sheet_only: !['confirmed', 'cancelled', 'pending'].includes(newStatus) },
           headers: token ? { 'x-session-token': token } : undefined,
         });
-        if (calendar.error || calendar.data?.error) toast.error('وضعیت ذخیره شد، اما گوگل کلندر همگام نشد؛ دوباره همین وضعیت را انتخاب کنید.');
+        if (calendar.error || calendar.data?.error) toast.error('وضعیت ذخیره شد، اما شیت یا تقویم همگام نشد؛ دوباره همین وضعیت را انتخاب کنید.');
       }
       toast.success('وضعیت با موفقیت تغییر کرد');
       setIsEditingStatus(false);

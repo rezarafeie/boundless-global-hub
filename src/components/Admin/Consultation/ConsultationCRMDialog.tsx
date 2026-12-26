@@ -71,7 +71,7 @@ const NEXT_ACTIONS = [
 
 const ConsultationCRMDialog: React.FC<Props> = ({ booking, open, onClose, onSuccess }) => {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   
   const [loading, setLoading] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -308,6 +308,9 @@ ${notes ? `یادداشت: ${notes}` : ''}
           consultation_type: 'sales'
         })
         .eq('id', booking.id);
+
+      const sheet = await supabase.functions.invoke('consultation-calendar', { body: { booking_id: booking.id, sheet_only: true }, headers: token ? { 'x-session-token': token } : undefined });
+      if (sheet.error || sheet.data?.error) toast({ title: 'مشاوره تکمیل شد؛ شیت همگام نشد', description: 'از جزئیات مشاوره دوباره وضعیت را انتخاب کنید.', variant: 'destructive' });
 
       try {
         const userData = await supabase

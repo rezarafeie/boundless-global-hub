@@ -3,6 +3,10 @@
 //  - POST with { type, ...data }  -> enqueue and immediately send
 //  - GET (cron)                   -> process pending queue (retry failures)
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { corsHeaders as sdkCorsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { requireSocialAdmin } from '../_shared/social-enrollment.ts';
+const corsHeaders = { ...sdkCorsHeaders, 'Access-Control-Allow-Headers': `${sdkCorsHeaders['Access-Control-Allow-Headers']}, x-session-token` };
+import { syncConsultationSheet } from '../_shared/consultation-sheet.ts';
 import { sendMessage, sendPhoto, editMessage, escapeHtml, formatTehran } from '../_shared/telegram.ts';
 import { tgCall } from '../_shared/telegram.ts';
 import { resolveBotTarget, runWithChannel, type Channel } from '../_shared/channel.ts';
@@ -26,11 +30,6 @@ function targetsFrom(rows: any[]): BotTarget[] {
   return out;
 }
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
@@ -42,8 +41,6 @@ const CH_ORDERS = '@allordersnotification';
 const CH_START = '@strtordrs';
 const CH_CONSULT = '@rafieiacademyconsulting';
 const CH_SMART = '@bndlstest';
-const CONSULT_SHEET_ID = '1RUnb_cEQLJVzT0XPVSglNfJ7wKpnLTOF1GoHth6XMiw';
-const CONSULT_SHEET_TAB = 'صف مشاوره';
 
 const channelIdCache = new Map<string, number>();
 async function resolveChannel(username: string): Promise<number | null> {
@@ -53,28 +50,6 @@ async function resolveChannel(username: string): Promise<number | null> {
   if (!Number.isFinite(id)) { console.error('channel resolve failed', username, JSON.stringify(res)); return null; }
   channelIdCache.set(username, id);
   return id;
-}
-
-async function appendConsultationSheet(bookingId: string) {
-  const lovableKey = Deno.env.get('LOVABLE_API_KEY');
-  const sheetsKey = Deno.env.get('GOOGLE_SHEETS_API_KEY');
-  if (!lovableKey || !sheetsKey) { console.error('sheets keys missing'); return; }
-  const { data: b } = await supabase
-    .from('consultation_bookings')
-    .select('full_name, phone, user_id, email, status, description, consultation_type, consultation_slots(date, start_time)')
-    .eq('id', bookingId).maybeSingle();
-  if (!b) return;
-  const slot: any = (b as any).consultation_slots;
-  const row = [b.full_name ?? '', b.phone ?? '', b.user_id ?? '', b.email ?? '', '',
-    slot?.date ?? '', slot?.start_time ? String(slot.start_time).slice(0, 5) : '', b.status ?? 'pending',
-    b.description ?? '', '', '', b.consultation_type ?? ''];
-  const range = `'${CONSULT_SHEET_TAB}'!A:L`;
-  const res = await fetch(`https://connector-gateway.lovable.dev/google_sheets/v4/spreadsheets/${CONSULT_SHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${lovableKey}`, 'X-Connection-Api-Key': sheetsKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ values: [row] }),
-  });
-  if (!res.ok) console.error(`sheet append failed [${res.status}]: ${await res.text()}`);
 }
 
 async function getSettings() {
@@ -399,8 +374,10 @@ async function buildConsultation(booking_id: string) {
 }
 
 async function updateConsultationMessages(booking_id: string) {
+  let sheet_error: string | undefined;
+  try { await syncConsultationSheet(supabase, booking_id); } catch (error) { sheet_error = String(error); }
   const built = await buildConsultation(booking_id);
-  if (!built) return { skipped: true };
+  if (!built) return { skipped: true, sheet_error };
   const { data: rows } = await supabase
     .from('telegram_notification_queue')
     .select('id, chat_id, payload')
@@ -414,19 +391,24 @@ async function updateConsultationMessages(booking_id: string) {
     const res: any = await runWithChannel('telegram', () => editMessage(Number(row.chat_id), mid, built.text, built.keyboard));
     if (res?.ok) edited++; else console.error('consult edit failed', JSON.stringify(res));
   }
-  return { edited };
+  return { edited, sheet_error };
 }
 
 async function enqueueAndSend(type: string, data: any) {
+  // Sheets must not depend on Telegram being enabled, delivered or deduplicated.
+  let sheet_error: string | undefined;
+  if (type === 'consultation_booking') {
+    try { await syncConsultationSheet(supabase, String(data.booking_id ?? '')); } catch (error) { sheet_error = String(error); }
+  }
   const msg = await buildMessage(type, data);
-  if (!msg) return { skipped: true };
+  if (!msg) return { skipped: true, sheet_error };
   if (msg.dedupe_key) {
     const { count } = await supabase
       .from('telegram_notification_queue')
       .select('id', { count: 'exact', head: true })
       .eq('notification_type', type)
       .eq('payload->>dedupe_key', msg.dedupe_key);
-    if ((count ?? 0) > 0) return { skipped: true, duplicate: true };
+    if ((count ?? 0) > 0) return { skipped: true, duplicate: true, sheet_error };
   }
 
   if (msg.channels?.length) {
@@ -436,9 +418,6 @@ async function enqueueAndSend(type: string, data: any) {
       if (id !== null) resolved.push({ chatId: id, channel: 'telegram' });
     }
     msg.targets = resolved;
-    if (type === 'consultation_booking' && data.booking_id) {
-      await appendConsultationSheet(String(data.booking_id)).catch((e) => console.error('sheet', e));
-    }
   }
   for (const target of msg.targets) {
     const chat_id = target.chatId;
@@ -474,7 +453,7 @@ async function enqueueAndSend(type: string, data: any) {
       }).eq('id', row?.id);
     }
   }
-  return { sent: msg.targets.length };
+  return { sent: msg.targets.length, sheet_error };
 }
 
 async function processQueue() {
@@ -493,6 +472,7 @@ async function processQueue() {
       if (res?.ok) {
         await supabase.from('telegram_notification_queue').update({
           status: 'sent', sent_at: new Date().toISOString(), attempts: row.attempts + 1,
+          payload: { ...row.payload, message_id: res.result?.message_id ?? null },
         }).eq('id', row.id);
         processed++;
       } else {
@@ -523,10 +503,29 @@ Deno.serve(async (req) => {
     if (!type) {
       return new Response(JSON.stringify({ error: 'type required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
+    if (['consultation_booking', 'consultation_status'].includes(type)) {
+      if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(data.booking_id ?? ''))) return new Response(JSON.stringify({ error: 'شناسه مشاوره نامعتبر است' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+      let allowed = !!bearer && bearer === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if (!allowed) {
+        try { await requireSocialAdmin(req, supabase); allowed = true; } catch { /* Check the booking owner's existing academy session for creation only. */ }
+      }
+      if (!allowed && type === 'consultation_booking') {
+        const token = req.headers.get('x-session-token');
+        if (token) {
+          const { data: session } = await supabase.from('user_sessions').select('user_id').eq('session_token', token).eq('is_active', true).gt('last_activity', new Date(Date.now() - 86400000).toISOString()).maybeSingle();
+          if (session) {
+            const { data: booking } = await supabase.from('consultation_bookings').select('user_id').eq('id', data.booking_id).single();
+            allowed = booking?.user_id === session.user_id;
+          }
+        }
+      }
+      if (!allowed) return new Response(JSON.stringify({ error: 'دسترسی مشاوره معتبر نیست' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     const result = type === 'consultation_status'
       ? await updateConsultationMessages(String(data.booking_id ?? ''))
       : await enqueueAndSend(type, data);
-    return new Response(JSON.stringify(result), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(result), { status: result.sheet_error ? 502 : 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (e) {
     console.error('telegram-notify error:', e);
     return new Response(JSON.stringify({ error: String(e) }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

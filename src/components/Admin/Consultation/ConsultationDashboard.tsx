@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { format } from 'date-fns-jalali';
 import ConsultationDetailsPanel from './ConsultationDetailsPanel';
 import ConsultationCRMDialog from './ConsultationCRMDialog';
@@ -60,6 +61,11 @@ interface ConsultationSettings {
 }
 
 const ConsultationDashboard: React.FC = () => {
+  const { token } = useAuth();
+  const syncSheet = async (id: string) => {
+    const result = await supabase.functions.invoke('consultation-calendar', { body: { booking_id: id, sheet_only: true }, headers: token ? { 'x-session-token': token } : undefined });
+    if (result.error || result.data?.error) toast({ title: 'وضعیت ذخیره شد؛ شیت همگام نشد', description: 'از جزئیات مشاوره دوباره همان وضعیت را انتخاب کنید.', variant: 'destructive' });
+  };
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [bookings, setBookings] = useState<ConsultationBooking[]>([]);
@@ -220,6 +226,7 @@ const ConsultationDashboard: React.FC = () => {
         .from('consultation_bookings')
         .update({ status: 'no_show' })
         .eq('id', bookingId);
+      await syncSheet(bookingId);
       toast({ title: 'وضعیت به عدم حضور تغییر یافت' });
       fetchBookings();
     } catch {
@@ -242,6 +249,7 @@ const ConsultationDashboard: React.FC = () => {
         .from('consultation_bookings')
         .update({ status: 'completed' })
         .eq('id', booking.id);
+      await syncSheet(booking.id);
       toast({ title: 'وضعیت به انجام شده تغییر یافت' });
       fetchBookings();
     } catch {
@@ -259,6 +267,7 @@ const ConsultationDashboard: React.FC = () => {
           .from('consultation_bookings')
           .update({ status: 'completed' })
           .eq('id', pendingCompletionBookingId);
+        await syncSheet(pendingCompletionBookingId);
         toast({ title: 'CRM ثبت و مشاوره تکمیل شد' });
       } catch {
         toast({ title: 'خطا در تکمیل مشاوره', variant: 'destructive' });

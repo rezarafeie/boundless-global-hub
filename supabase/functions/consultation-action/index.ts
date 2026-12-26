@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { syncConsultationSheet } from '../_shared/consultation-sheet.ts';
 import { syncConsultationCalendar } from '../_shared/consultation-calendar.ts';
 
 // Persian date formatting
@@ -91,7 +92,7 @@ serve(async (req) => {
     const alreadyDone = booking.status === 'cancelled' || (booking.status === 'confirmed' && action !== 'cancel') || (action === 'cancel' && booking.status !== 'confirmed');
     if (alreadyDone) {
       if ((booking.status === 'confirmed' && action === 'approve') || (booking.status === 'cancelled' && action !== 'approve')) {
-        try { await syncConsultationCalendar(supabase, booking.id); }
+        try { await syncConsultationSheet(supabase, booking.id); await syncConsultationCalendar(supabase, booking.id); }
         catch (error) {
           console.error('Calendar sync failed:', error);
           return new Response(generateHtmlResponse('وضعیت ذخیره شده؛ تقویم همگام نشد', 'تغییر در گوگل کلندر انجام نشد. برای تلاش مجدد همین لینک را باز کنید.', 'warning'), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'text/html; charset=utf-8' } });
@@ -133,7 +134,7 @@ serve(async (req) => {
     }
 
     let calendarFailed = false;
-    try { await syncConsultationCalendar(supabase, booking.id); }
+    try { await syncConsultationSheet(supabase, booking.id); await syncConsultationCalendar(supabase, booking.id); }
     catch (error) { calendarFailed = true; console.error('Calendar sync failed:', error); }
 
     // Mark slot as available if rejected
