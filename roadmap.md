@@ -176,3 +176,9 @@
 - [x] Add secure idempotent calendar synchronization to Telegram and panel approval/cancellation paths using Tehran time
 - [x] Verify 8 policy tests, deployed real calendar readback, repeated sync with one event, unauthorized 403 and actual time helpers under Los Angeles/Tokyo/Tehran device zones
 - [ ] Verify signed-in panel approval and cancellation UI (requires an actual admin browser session; external Supabase cannot mint one here)
+
+## Challenge penalty correction
+- [x] Protect submitted/pending AI/pending coach review and on-time revision work from missed-day penalties; keep review requirements
+- [x] Stop new missed days during a payment lock; reconcile lock refs and reopen paused missions with staggered deadlines after release
+- [x] Repair four wrongly missed reviewed submissions, five timely revision submissions and 516 days penalised while locked; preserve genuine missed days, archive corrected locks and recalculate XP
+- [x] Six policy tests and both Deno entrypoint checks pass; challenge-api and challenge-cron deployed

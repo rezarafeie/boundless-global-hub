@@ -652,7 +652,7 @@ export async function processExpiredMissions(
   const dayById = new Map(s.days.map((d: any) => [d.id, d]));
   await reconcilePaymentLock(ch, p);
   const { data: rows } = await supabase.from("challenge_progress").select("*")
-    .eq("participant_id", p.id).in("status", [...OPEN, "skipped"]);
+    .eq("participant_id", p.id).in("status", [...OPEN, "skipped"]).order("day_number");
   let missed = 0;
 
   for (const row of rows ?? []) {
@@ -671,9 +671,12 @@ export async function processExpiredMissions(
     // treated as missed so configured penalties are applied consistently.
     if (row.status === "skipped" && (day?.required === false || (ch as any).allow_join_after_start)) continue;
 
-    const { data: changed } = await supabase.from("challenge_progress")
+    let update = supabase.from("challenge_progress")
       .update({ status: "missed", missed_at: row.missed_at ?? new Date(now).toISOString() })
-      .eq("id", row.id).in("status", [...OPEN, "skipped"]).select("id").maybeSingle();
+      .eq("id", row.id).eq("status", row.status);
+    // A concurrent submission or review must win over this stale deadline read.
+    update = row.submitted_at ? update.eq("submitted_at", row.submitted_at) : update.is("submitted_at", null);
+    const { data: changed } = await update.select("id").maybeSingle();
     if (!changed) continue;
 
     missed++;
