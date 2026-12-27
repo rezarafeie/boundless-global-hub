@@ -43,7 +43,6 @@ export type PaymentMethod =
   | 'rafieipay_zibal'
   | 'rafieipay_zarinpal'
   | 'rafieipay_snapppay'
-  | 'rafieipay_crypto'
   | 'snapppay'
   | 'digipay'
   | 'manual';
@@ -54,10 +53,8 @@ interface ManualPaymentSectionProps {
   formData: FormData;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   selectedMethod: PaymentMethod;
-  finalRialPrice?: number | null;
-  discountedPrice?: number | null;
-  salePrice?: number | null;
-  isOnSale?: boolean;
+  /** Final amount in toman, already including campaign, sale and coupon. */
+  payableAmount: number;
 }
 
 const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
@@ -66,10 +63,7 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
   formData,
   onPaymentMethodChange,
   selectedMethod,
-  finalRialPrice,
-  discountedPrice,
-  salePrice,
-  isOnSale,
+  payableAmount,
 }) => {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -130,7 +124,6 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
         zarinpal: z,
         zibal: zb,
         rafieipay: rp,
-        rafieipay_crypto: rp,
         rafieipay_zibal: rpZb,
         rafieipay_zarinpal: rpZp,
         rafieipay_snapppay: rpSp,
@@ -156,43 +149,36 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Best-effort client-side amount (server always re-computes the real price)
-  const effectiveAmount = (() => {
-    if (test) return Number(test.price || 0);
-    if (!course) return 0;
-    if (isOnSale && salePrice !== null && salePrice !== undefined) return Number(salePrice);
-    if (discountedPrice !== null && discountedPrice !== undefined) return Number(discountedPrice);
-    if (finalRialPrice) return Number(finalRialPrice);
-    return Number(course.price || 0);
-  })();
-
   // SnappPay is only offered for allowed courses within the eligible amount range.
   const snapppayAvailable =
     snapppayEnabled &&
     !!course &&
     course.snapppay_enabled !== false &&
-    effectiveAmount > 0 &&
-    effectiveAmount <= snapppayMaxToman;
+    payableAmount > 0 &&
+    payableAmount <= snapppayMaxToman;
 
   // SnappPay via Rafiei Pay follows the same course/amount eligibility rules.
   const rpSnapppayAvailable =
     rpSnapppayEnabled &&
     !!course &&
     course.snapppay_enabled !== false &&
-    effectiveAmount > 0 &&
-    effectiveAmount <= snapppayMaxToman;
+    payableAmount > 0 &&
+    payableAmount <= snapppayMaxToman;
 
   const digipayAvailable =
     digipayEnabled &&
     !!course &&
     course.digipay_enabled !== false &&
-    effectiveAmount > 0 &&
-    effectiveAmount <= digipayMaxToman;
-  const digipayInstallment = Math.round(effectiveAmount / 6);
+    payableAmount > 0 &&
+    payableAmount <= digipayMaxToman;
+  const digipayInstallment = Math.round(payableAmount / 6);
 
   // SnappPay splits the order into 4 installments; the first one is paid today.
-  const snapppayFirstInstallment = Math.round(effectiveAmount / 4);
+  const snapppayFirstInstallment = Math.round(payableAmount / 4);
 
+
+  const anyMethodAvailable = zarinpalEnabled || zibalEnabled || rafieipayEnabled || rpZibalEnabled || rpZarinpalEnabled ||
+    rpSnapppayAvailable || snapppayAvailable || digipayAvailable || manualEnabled;
 
   const validateForm = () => {
     const errors: string[] = [];
@@ -352,9 +338,8 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
 
       if (test) {
         // Test enrollment
-        paymentAmount = test.price;
-        console.log('🧪 MANUAL PAYMENT - Test price:', test.price);
-        
+        paymentAmount = payableAmount;
+
         enrollmentData = {
           test_id: test.id,
           user_id: user?.id ? parseInt(user.id) : null,
@@ -368,22 +353,8 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
           receipt_url: publicUrl
         };
       } else if (course) {
-        // Course enrollment - PRIORITY: Sale price > Discount price > Final Rial price (for USD) > Course price
-        paymentAmount = course.price;
-        
-        if (isOnSale && salePrice !== null) {
-          paymentAmount = salePrice;
-          console.log('🏷️ MANUAL PAYMENT - Using SALE PRICE:', salePrice);
-        } else if (discountedPrice !== null) {
-          paymentAmount = discountedPrice;
-          console.log('🎯 MANUAL PAYMENT - Using DISCOUNT PRICE:', discountedPrice);
-        } else if (finalRialPrice) {
-          paymentAmount = finalRialPrice;
-          console.log('💱 MANUAL PAYMENT - Using FINAL RIAL PRICE:', finalRialPrice);
-        } else {
-          console.log('💰 MANUAL PAYMENT - Using BASE PRICE:', course.price);
-        }
-        
+        paymentAmount = payableAmount;
+
         enrollmentData = {
           course_id: course.id,
           full_name: `${formData.firstName} ${formData.lastName}`,
@@ -492,7 +463,7 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
   return (
     <div className="space-y-6" dir="rtl">
       {/* Payment Method Selection */}
-      {methodsLoaded && !zarinpalEnabled && !manualEnabled ? (
+      {methodsLoaded && !anyMethodAvailable ? (
         <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5 text-sm text-destructive text-right">
           در حال حاضر هیچ روش پرداختی فعال نیست. لطفاً بعداً مراجعه کنید.
         </div>
@@ -505,7 +476,6 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
             className="grid gap-2.5"
           >
             {rafieipayEnabled && <GatewayOption value="rafieipay" selected={selectedMethod} rafiei title="رفیعی پی" subtitle="همه روش‌ها در یک صفحه" />}
-            {rafieipayEnabled && <GatewayOption value="rafieipay_crypto" selected={selectedMethod} rafiei title="ارز دیجیتال" subtitle="پرداخت با تتر و کریپتو در رفیعی پی" />}
             {zarinpalEnabled && <GatewayOption value="zarinpal" selected={selectedMethod} logo="/gateways/zarinpal.com.png" title="زرین‌پال" subtitle="کارت‌های بانکی شتاب" />}
             {zibalEnabled && <GatewayOption value="zibal" selected={selectedMethod} logo="/gateways/zibal.ir.png" title="زیبال" subtitle="کارت‌های بانکی شتاب" />}
             {rpZarinpalEnabled && <GatewayOption value="rafieipay_zarinpal" selected={selectedMethod} logo="/gateways/zarinpal.com.png" title="زرین‌پال" subtitle="کارت‌های بانکی شتاب" />}
@@ -543,16 +513,7 @@ const ManualPaymentSection: React.FC<ManualPaymentSectionProps> = ({
                  <div className="flex items-center justify-between">
                    <span>مبلغ قابل پرداخت:</span>
                    <span className="text-xl">
-                     {test 
-                       ? formatPrice(test.price)
-                       : isOnSale && salePrice !== null
-                         ? formatPrice(salePrice)
-                         : discountedPrice !== null 
-                           ? formatPrice(discountedPrice)
-                            : finalRialPrice 
-                              ? TetherlandService.formatIRRAmount(finalRialPrice) + ' تومان'
-                             : course ? formatPrice(course.price) : '0 تومان'
-                     }
+                     {formatPrice(payableAmount)}
                    </span>
                  </div>
                 
