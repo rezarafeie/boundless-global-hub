@@ -200,6 +200,6 @@
 - [x] Ten sheet policy tests pass, including future sync and manually entered row barriers; all three function entrypoints typecheck
 
 ## Kavenegar Iran proxy
-- [ ] Build authenticated PHP relay and connect OTP, enrollment, Hub and shared SMS paths; verify offline transport and PHP guards
-- [ ] Deploy and verify edge input/auth rejection without sending real SMS
+- [x] Build authenticated PHP relay and connect OTP, enrollment, Hub and shared SMS paths; 21 Deno tests and 3 PHP guard checks pass; review found no high/critical issues
+- [x] Deploy eight existing edge functions and verify live send-otp 400, enrollment-sms 403 and Hub 401 without sending SMS
 - [ ] Install relay on rafeie.com, configure shared secret and URL, verify a consenting real mobile (waits on owner hosting access and test mobile)
