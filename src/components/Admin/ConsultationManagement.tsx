@@ -67,6 +67,9 @@ interface ConsultationSettings {
   telegram_notify_enabled: boolean;
   telegram_approve_message: string | null;
   telegram_reject_message: string | null;
+  sms_fallback_enabled: boolean;
+  sms_approve_template: string;
+  sms_reject_template: string;
 }
 
 const ConsultationManagement: React.FC = () => {
@@ -82,7 +85,10 @@ const ConsultationManagement: React.FC = () => {
     default_confirmation_message: null,
     telegram_notify_enabled: true,
     telegram_approve_message: null,
-    telegram_reject_message: null
+    telegram_reject_message: null,
+    sms_fallback_enabled: true,
+    sms_approve_template: 'rafieiconsultationconfirmed',
+    sms_reject_template: 'rafieiconsultationcancelled'
   });
   
   // Add slot dialog
@@ -151,7 +157,10 @@ const ConsultationManagement: React.FC = () => {
         default_confirmation_message: data.default_confirmation_message,
         telegram_notify_enabled: (data as any).telegram_notify_enabled ?? true,
         telegram_approve_message: (data as any).telegram_approve_message ?? null,
-        telegram_reject_message: (data as any).telegram_reject_message ?? null
+        telegram_reject_message: (data as any).telegram_reject_message ?? null,
+        sms_fallback_enabled: (data as any).sms_fallback_enabled ?? true,
+        sms_approve_template: (data as any).sms_approve_template ?? 'rafieiconsultationconfirmed',
+        sms_reject_template: (data as any).sms_reject_template ?? 'rafieiconsultationcancelled'
       });
       setSlotDuration(data.slot_duration);
     }
@@ -399,7 +408,10 @@ const ConsultationManagement: React.FC = () => {
           default_confirmation_message: settings.default_confirmation_message,
           telegram_notify_enabled: settings.telegram_notify_enabled,
           telegram_approve_message: settings.telegram_approve_message,
-          telegram_reject_message: settings.telegram_reject_message
+          telegram_reject_message: settings.telegram_reject_message,
+          sms_fallback_enabled: settings.sms_fallback_enabled,
+          sms_approve_template: settings.sms_approve_template.trim(),
+          sms_reject_template: settings.sms_reject_template.trim()
         } as any)
         .eq('id', 1);
       
@@ -855,6 +867,40 @@ const ConsultationManagement: React.FC = () => {
               </div>
               <p className="text-xs text-muted-foreground">
                 متغیرها: {'{full_name}'} {'{phone}'} {'{shamsi_date}'} {'{date}'} {'{start_time}'} {'{end_time}'} {'{consultation_link}'} {'{confirmation_note}'} {'{description}'}
+              </p>
+            </div>
+
+            <div className="border-t pt-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label>پیامک جایگزین</Label>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    اگر پیام تلگرام به کاربر نرسد یا تلگرام او وصل نباشد، نتیجه با پیامک (الگوی تأییدشده کاوه‌نگار) ارسال می‌شود
+                  </p>
+                </div>
+                <Switch
+                  checked={settings.sms_fallback_enabled}
+                  onCheckedChange={(v) => setSettings(s => ({ ...s, sms_fallback_enabled: v }))}
+                />
+              </div>
+              <div>
+                <Label>نام الگوی پیامک تأیید</Label>
+                <Input
+                  dir="ltr"
+                  value={settings.sms_approve_template}
+                  onChange={(e) => setSettings(s => ({ ...s, sms_approve_template: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>نام الگوی پیامک لغو</Label>
+                <Input
+                  dir="ltr"
+                  value={settings.sms_reject_template}
+                  onChange={(e) => setSettings(s => ({ ...s, sms_reject_template: e.target.value }))}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                متغیرهای الگو: %token نام کاربر، %token20 روز و ساعت مشاوره
               </p>
             </div>
           </div>

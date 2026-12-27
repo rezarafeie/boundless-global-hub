@@ -304,3 +304,6 @@ verify_jwt = false
 
 [functions.bf-services-admin]
 verify_jwt = false
+
+[functions.consultation-telegram-link]
+verify_jwt = false

@@ -12,6 +12,7 @@ import {
   isBale as isBaleChannel,
   type Channel,
 } from './channel.ts';
+import { consultationLinkPrefill, consultationLinkToken } from './consultation-telegram-link.ts';
 import {
   sendMessage,
   editMessage,
@@ -3895,6 +3896,34 @@ async function handleUpdate(update: any, reportAuthenticated = false, replyDispa
     return;
   }
 
+  // ===== Consultation notice deep-link: /start cons_<token> =====
+  if (startPayload?.startsWith('cons_')) {
+    const token = startPayload.slice('cons_'.length);
+    const { data: link } = await supabase.from('consultation_telegram_links').select('id, user_id, status').eq('token', token).maybeSingle();
+    if (!link) { await sendMessage(chat_id, '❌ لینک اتصال مشاوره نامعتبر است. از صفحه رزرو مشاوره دوباره تلاش کنید.'); return; }
+    const { data: cu } = await supabase.from('chat_users').select('name, first_name, full_name').eq('id', link.user_id).maybeSingle();
+    try {
+      await supabase.from('chat_users').update(chatIdPatch(null)).eq(chatIdColumn(), chat_id);
+      await supabase.from('chat_users').update(chatIdPatch(chat_id)).eq('id', link.user_id);
+    } catch (e) { console.warn('cons auto-login failed', e); }
+    const activated = link.status === 'activated';
+    await supabase.from('consultation_telegram_links').update({
+      status: activated ? 'activated' : 'opened_bot', opened_bot_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      ...(isBaleChannel() ? {} : { telegram_chat_id: chat_id }),
+    }).eq('id', link.id);
+    const name = String((cu as any)?.first_name || (cu as any)?.full_name || (cu as any)?.name || 'دوست عزیز').trim().split(/\s+/)[0];
+    if (activated || isBaleChannel()) {
+      await sendMessage(chat_id, `✅ ${escapeHtml(name)} عزیز، اطلاع‌رسانی مشاوره برای شما فعال است.\nتأیید مشاوره و لینک جلسه همین‌جا برایتان ارسال می‌شود.`);
+      return;
+    }
+    await tgCall('sendMessage', {
+      chat_id, parse_mode: 'HTML',
+      text: `درود ${escapeHtml(name)} عزیز 🌱\n\nربات برای اطلاع‌رسانی مشاوره به حساب شما وصل شد ✅\n\nبرای اینکه تأیید مشاوره و لینک جلسه در چت شخصی پشتیبانی هم به دست شما برسد، روی دکمه زیر بزنید و در چت پشتیبانی فقط گزینه <b>ارسال</b> را بزنید.`,
+      reply_markup: { inline_keyboard: [[{ text: '💬 فعال‌سازی چت پشتیبانی', url: `https://t.me/rafieiacademy?text=${encodeURIComponent(consultationLinkPrefill(token))}` }]] },
+    });
+    return;
+  }
+
   if (startPayload?.startsWith('sact_')) {
     const token = startPayload.slice('sact_'.length);
     const { data: act } = await supabase
@@ -3973,6 +4002,26 @@ async function handleUpdate(update: any, reportAuthenticated = false, replyDispa
     });
     await actSendExtras(course, 'welcome', { userChatId: chat_id, name: displayName, courseTitle });
     return;
+  }
+
+  // ===== Consultation notice activation (message sent to Telegram Business support) =====
+  const consultationToken = consultationLinkToken(text);
+  if (consultationToken) {
+    const { data: link } = await supabase.from('consultation_telegram_links').select('id').eq('token', consultationToken).maybeSingle();
+    if (link) {
+      await supabase.from('consultation_telegram_links').update({
+        status: 'activated', activated_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        ...(isBaleChannel() ? {} : { telegram_chat_id: chat_id }),
+      }).eq('id', link.id);
+      const payload: any = {
+        chat_id, parse_mode: 'HTML',
+        text: '✅ اطلاع‌رسانی مشاوره فعال شد.\n\nتأیید مشاوره و لینک جلسه همین‌جا برای شما ارسال می‌شود. حالا می‌توانید به صفحه رزرو مشاوره برگردید.',
+      };
+      if (business_connection_id) payload.business_connection_id = business_connection_id;
+      const r: any = await tgCall('sendMessage', payload);
+      if (!r?.ok && business_connection_id) console.warn('consultation activation business reply failed', r?.description);
+      return;
+    }
   }
 
   // ===== Challenge support activation (message sent to Telegram Business support) =====

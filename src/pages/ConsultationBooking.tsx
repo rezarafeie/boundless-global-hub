@@ -23,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Layout/Header';
 import { tehranDate, consultationDateLabel } from '@/lib/consultationTime';
+import ConsultationTelegramConnect from '@/components/Consultation/ConsultationTelegramConnect';
 
 interface ConsultationSlot {
   id: string;
@@ -404,6 +405,10 @@ const ConsultationBooking: React.FC = () => {
             زمان مناسب خود را انتخاب کرده و درخواست مشاوره ثبت کنید
           </p>
         </div>
+
+        {user?.messengerData?.id && availableDates.length > 0 && (
+          <ConsultationTelegramConnect userId={user.messengerData.id} sessionToken={token} />
+        )}
 
         {availableDates.length === 0 ? (
           <Card>

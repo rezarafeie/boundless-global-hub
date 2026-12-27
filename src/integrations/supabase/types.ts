@@ -2968,9 +2968,11 @@ export type Database = {
           phone: string
           reminder_sent_at: string | null
           slot_id: string
+          sms_notify_action: string | null
           status: string
           updated_at: string
           user_id: number
+          user_notify_status: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -2990,9 +2992,11 @@ export type Database = {
           phone: string
           reminder_sent_at?: string | null
           slot_id: string
+          sms_notify_action?: string | null
           status?: string
           updated_at?: string
           user_id: number
+          user_notify_status?: Json | null
         }
         Update: {
           action_token?: string | null
@@ -3011,9 +3015,11 @@ export type Database = {
           phone?: string
           reminder_sent_at?: string | null
           slot_id?: string
+          sms_notify_action?: string | null
           status?: string
           updated_at?: string
           user_id?: number
+          user_notify_status?: Json | null
         }
         Relationships: [
           {
@@ -3147,6 +3153,9 @@ export type Database = {
           default_confirmation_message: string | null
           id: number
           slot_duration: number
+          sms_approve_template: string
+          sms_fallback_enabled: boolean
+          sms_reject_template: string
           telegram_approve_message: string | null
           telegram_notify_enabled: boolean
           telegram_reject_message: string | null
@@ -3159,6 +3168,9 @@ export type Database = {
           default_confirmation_message?: string | null
           id?: number
           slot_duration?: number
+          sms_approve_template?: string
+          sms_fallback_enabled?: boolean
+          sms_reject_template?: string
           telegram_approve_message?: string | null
           telegram_notify_enabled?: boolean
           telegram_reject_message?: string | null
@@ -3170,6 +3182,9 @@ export type Database = {
           default_confirmation_message?: string | null
           id?: number
           slot_duration?: number
+          sms_approve_template?: string
+          sms_fallback_enabled?: boolean
+          sms_reject_template?: string
           telegram_approve_message?: string | null
           telegram_notify_enabled?: boolean
           telegram_reject_message?: string | null
@@ -3219,6 +3234,43 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      consultation_telegram_links: {
+        Row: {
+          activated_at: string | null
+          created_at: string
+          id: string
+          opened_bot_at: string | null
+          status: string
+          telegram_chat_id: number | null
+          token: string
+          updated_at: string
+          user_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          created_at?: string
+          id?: string
+          opened_bot_at?: string | null
+          status?: string
+          telegram_chat_id?: number | null
+          token: string
+          updated_at?: string
+          user_id: number
+        }
+        Update: {
+          activated_at?: string | null
+          created_at?: string
+          id?: string
+          opened_bot_at?: string | null
+          status?: string
+          telegram_chat_id?: number | null
+          token?: string
+          updated_at?: string
+          user_id?: number
+        }
+        Relationships: []
       }
       course_access_windows: {
         Row: {

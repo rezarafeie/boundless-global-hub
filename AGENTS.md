@@ -35,3 +35,4 @@
 - Seasonal campaigns share the existing campaign settings, course-discount and service tables; a campaign type on settings and services selects the strip, badges and landing through one theme registry, because checkout and server discount checks must keep reading a single discount source.
 
 - Kavenegar calls share the fixed-host, single-attempt transport; an explicitly configured HTTPS Iran relay authenticates with its own secret, never follows redirects or retries through a second channel, and logs only safe status fields so SMS costs and credentials remain protected.
+- Consultation user notices try Telegram (business chat, then bot) and fall back to one pattern SMS claimed per booking decision after rechecking the saved status; the Telegram connect prompt uses a service-only per-user link code and never blocks booking, because notices must not announce unmade decisions, duplicate paid SMS or link another user's chat.
