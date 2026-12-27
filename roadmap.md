@@ -198,3 +198,8 @@
 - [x] Confirmed appointments use approved; appointment date and time drive atomic whole-row sorting
 - [x] Corrected existing approve cell and sorted 23 recent appointments; readback confirmed 12 approved, date/time order and retained staff notes
 - [x] Ten sheet policy tests pass, including future sync and manually entered row barriers; all three function entrypoints typecheck
+
+## Kavenegar Iran proxy
+- [ ] Build authenticated PHP relay and connect OTP, enrollment, Hub and shared SMS paths; verify offline transport and PHP guards
+- [ ] Deploy and verify edge input/auth rejection without sending real SMS
+- [ ] Install relay on rafeie.com, configure shared secret and URL, verify a consenting real mobile (waits on owner hosting access and test mobile)

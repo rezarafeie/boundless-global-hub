@@ -1,3 +1,4 @@
+import { kavenegarFetch } from './kavenegar.ts';
 // Shared helpers for support-activation followups (used by cron + test function).
 import { supabase } from "./supabase.ts";
 import { sendMessage, tgCall, sendRichMessage, buildButtonsKeyboard, appendButtonsAsLinks } from "./telegram.ts";
@@ -99,12 +100,12 @@ export async function sendSms(
       receptor,
     });
     try {
-      const res = await fetch(substituted, { method: "GET" });
+      const res = await kavenegarFetch(substituted, { method: "GET" });
       const j = await res.json().catch(() => ({}));
       const ok = res.ok && j?.return?.status === 200;
-      return { ok, error: ok ? undefined : `HTTP ${res.status} ${JSON.stringify(j)}`, body: j, url: substituted };
+      return { ok, error: ok ? undefined : `kavenegar_${j?.return?.status ?? res.status}`, body: j };
     } catch (e) {
-      return { ok: false, error: String(e), url: substituted };
+      return { ok: false, error: "provider_outcome_unknown_no_auto_retry" };
     }
   }
 
@@ -112,16 +113,16 @@ export async function sendSms(
   const url = `https://api.kavenegar.com/v1/${key}/sms/send.json`;
   const body = new URLSearchParams({ receptor, message: bodyText }).toString();
   try {
-    const res = await fetch(url, {
+    const res = await kavenegarFetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
     });
     const j = await res.json().catch(() => ({}));
     const ok = res.ok && j?.return?.status === 200;
-    return { ok, error: ok ? undefined : `HTTP ${res.status} ${JSON.stringify(j)}`, body: j, url };
+    return { ok, error: ok ? undefined : `kavenegar_${j?.return?.status ?? res.status}`, body: j };
   } catch (e) {
-    return { ok: false, error: String(e), url };
+    return { ok: false, error: "provider_outcome_unknown_no_auto_retry" };
   }
 }
 

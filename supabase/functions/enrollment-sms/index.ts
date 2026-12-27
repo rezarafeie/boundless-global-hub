@@ -1,3 +1,4 @@
+import { kavenegarFetch } from '../_shared/kavenegar.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { db, requireSocialAdmin } from '../_shared/social-enrollment.ts';
@@ -72,10 +73,10 @@ export async function processSms(client: ReturnType<typeof db>, send = fetch, te
       if (!smsEligible(kind, fresh, freshEnrollment, courseStarted(freshProgress ?? []))) { status = 'skipped'; throw new Error('recipient_no_longer_eligible'); }
       let response: Response;
       try {
-        response = await send(`https://api.kavenegar.com/v1/${key}/verify/lookup.json`, {
+        response = await kavenegarFetch(`https://api.kavenegar.com/v1/${key}/verify/lookup.json`, {
           method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params,
           signal: AbortSignal.timeout(15000),
-        });
+        }, send);
       } catch { status = 'unknown'; throw new Error('provider_outcome_unknown_no_auto_retry'); }
       const body = await response.json().catch(() => null);
       if (response.ok && body?.return?.status === 200 && body?.entries?.[0]?.messageid) {

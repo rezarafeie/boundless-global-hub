@@ -1,3 +1,4 @@
+import { kavenegarFetch } from '../_shared/kavenegar.ts';
 // Two-step registration finalization for Telegram login.
 // mode=send_otp: requires phone+countryCode (+ email for non +98). If the Telegram bot
 //   already collected a contact (phone_verified=true) we skip OTP and create the user.
@@ -43,10 +44,13 @@ async function generateUserId(supabase: any): Promise<string> {
 async function sendSmsOtp(formattedPhone: string, code: string) {
   // Iran format: Kavenegar expects 9xxxxxxxxx; we already normalized to +98XXXXXXXXXX
   const receptor = formattedPhone.replace(/^\+98/, '');
-  const url = `https://api.kavenegar.com/v1/${KAVENEGAR_KEY}/verify/lookup.json?receptor=${receptor}&token=${code}&template=academylogin`;
-  const res = await fetch(url);
+  const template = Deno.env.get('KAVENEGAR_VERIFY_TEMPLATE');
+  if (!KAVENEGAR_KEY || !template) throw new Error('SMS is not configured');
+  const res = await kavenegarFetch(`https://api.kavenegar.com/v1/${KAVENEGAR_KEY}/verify/lookup.json`, {
+    body: new URLSearchParams({ receptor, token: code, template }),
+  });
   const data = await res.json();
-  if (!res.ok) throw new Error(`Kavenegar failed: ${JSON.stringify(data)}`);
+  if (!res.ok || data.return?.status !== 200) throw new Error('SMS delivery failed');
   return data;
 }
 

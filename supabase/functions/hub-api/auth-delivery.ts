@@ -1,3 +1,4 @@
+import { kavenegarFetch } from '../_shared/kavenegar.ts';
 import * as React from 'npm:react@18.3.1';
 import { renderAsync } from 'npm:@react-email/components@0.0.22';
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts';
@@ -11,7 +12,7 @@ export async function deliverCode(channel: 'email' | 'sms', destination: string,
       const key = Deno.env.get('KAVENEGAR_API_KEY');
       const template = Deno.env.get('KAVENEGAR_VERIFY_TEMPLATE');
       if (!key || !template) throw new HubError(503, 'ارسال پیامک تنظیم نشده است');
-      const response = await fetch(`https://api.kavenegar.com/v1/${key}/verify/lookup.json`, {
+      const response = await kavenegarFetch(`https://api.kavenegar.com/v1/${key}/verify/lookup.json`, {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ receptor: destination, token: code, template }), signal: AbortSignal.timeout(15000),
       });
