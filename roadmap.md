@@ -203,3 +203,7 @@
 - [x] Build authenticated PHP relay and connect OTP, enrollment, Hub and shared SMS paths; 21 Deno tests and 3 PHP guard checks pass; review found no high/critical issues
 - [x] Deploy eight existing edge functions and verify live send-otp 400, enrollment-sms 403 and Hub 401 without sending SMS
 - [x] Relay installed on rafeie.com with shared secret and URL; live send-otp returned 200 through the relay and the owner confirmed the code arrived
+
+## Rafiei Pay base address move
+- [x] Default provider address is pay.rafiei.co; signed test payment e3e6705d created and read back from the deployed runtime (never pay it)
+- [ ] Three payments created 2026-12-29 21:25-21:26 UTC exist only on the old provider server; waits on the user copying them or confirming they are abandoned

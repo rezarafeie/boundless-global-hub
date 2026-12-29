@@ -3,7 +3,7 @@
 import { supabase } from "./supabase.ts";
 import { getExchangeQuote } from './exchange-rate.ts';
 
-const RAFIEIPAY_BASE = (Deno.env.get("RAFIEIPAY_URL") || "https://buicdtvcecydwzornodw.supabase.co").replace(/\/+$/, "");
+const RAFIEIPAY_BASE = (Deno.env.get("RAFIEIPAY_URL") || "https://pay.rafiei.co").replace(/\/+$/, "");
 export const RAFIEIPAY_API_KEY = Deno.env.get("RAFIEIPAY_API_KEY") ||
   "rp_live_a745ffab1cb6aa856f06b6eb52fbcddb08dd64e88761edd3";
 
