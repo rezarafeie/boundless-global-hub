@@ -2,6 +2,7 @@
 // through the Telegram Business connection (falls back to the bot chat), and an
 // approved-pattern SMS when Telegram could not deliver.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { requireSocialAdmin } from '../_shared/social-enrollment.ts';
 import { tgCall, escapeHtml } from '../_shared/telegram.ts';
 import { resolveBotTarget, runWithChannel, type Channel } from '../_shared/channel.ts';
 import { kavenegarFetch } from '../_shared/kavenegar.ts';
@@ -9,7 +10,7 @@ import { expectedStatus, smsFallbackPlan, smsFirstName, smsWhen, type NotifyActi
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-session-token',
 };
 
 const supabase = createClient(
@@ -104,12 +105,10 @@ async function sendFallbackSms(booking: any, action: NotifyAction, settings: any
   const key = Deno.env.get('KAVENEGAR_API_KEY');
   if (!key) return { sent: false, reason: 'sms_not_configured' };
 
-  const { data: claimed } = await supabase.from('consultation_bookings')
-    .update({ sms_notify_action: action } as any)
-    .eq('id', booking.id).eq('status', expectedStatus(action))
-    .or(`sms_notify_action.is.null,sms_notify_action.neq.${action}`)
-    .select('id');
-  if (!claimed?.length) return { sent: false, reason: 'already_sent' };
+  const { data: fresh } = await supabase.from('consultation_bookings').select('status').eq('id', booking.id).single();
+  if (fresh?.status !== expectedStatus(action)) return { sent: false, reason: 'status_mismatch' };
+  const { error: claimError } = await supabase.from('consultation_sms_claims').insert({ booking_id: booking.id, action });
+  if (claimError) return { sent: false, reason: claimError.code === '23505' ? 'already_sent' : 'claim_failed' };
 
   const params = new URLSearchParams({
     receptor: plan.receptor, template: plan.template,
@@ -126,7 +125,7 @@ async function sendFallbackSms(booking: any, action: NotifyAction, settings: any
   if (response.ok && data?.return?.status === 200) return { sent: true, reason: null };
   if (data?.return?.status && response.status < 500) {
     // The provider refused the request, so nothing was sent and the claim can be released.
-    await supabase.from('consultation_bookings').update({ sms_notify_action: null } as any).eq('id', booking.id).eq('sms_notify_action', action);
+    await supabase.from('consultation_sms_claims').delete().eq('booking_id', booking.id).eq('action', action);
     return { sent: false, reason: `provider_${data.return.status}` };
   }
   return { sent: false, reason: 'provider_outcome_unknown_no_auto_retry' };
@@ -134,6 +133,13 @@ async function sendFallbackSms(booking: any, action: NotifyAction, settings: any
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  const bearer = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!serviceKey || bearer !== serviceKey) {
+    try { await requireSocialAdmin(req, supabase); }
+    catch { return json({ error: 'unauthorized' }, 403); }
+  }
 
   try {
     const body = await req.json();
@@ -195,7 +201,7 @@ Deno.serve(async (req) => {
       : (!test_chat_id && !telegramEnabled) ? 'telegram notifications disabled' : null;
     const tg = telegramSkipped
       ? { ok: false, viaBusiness: false, businessError: null as string | null, res: null as any }
-      : await sendTelegram(chatId!, messenger, text!);
+      : await sendTelegram(chatId!, messenger, text!).catch(() => ({ ok: false, viaBusiness: false, businessError: 'telegram_transport_failed', res: null }));
 
     // Test sends never touch a booking or an SMS.
     const sms = booking ? await sendFallbackSms(booking, action, settings, tg.ok) : { sent: false, reason: 'test_send' };

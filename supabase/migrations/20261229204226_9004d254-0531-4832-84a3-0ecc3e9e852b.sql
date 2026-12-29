@@ -1,0 +1,2 @@
+CREATE POLICY "Service manages consultation links" ON public.consultation_telegram_links FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "Service manages consultation SMS claims" ON public.consultation_sms_claims FOR ALL TO service_role USING (true) WITH CHECK (true);

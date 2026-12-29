@@ -18,7 +18,8 @@ async function callerId(req: Request): Promise<number | null> {
   const bearer = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!bearer) return null;
   const { data } = await supabase.auth.getUser(bearer);
-  const email = data?.user?.email?.trim().toLowerCase();
+  if (!data?.user?.email_confirmed_at) return null;
+  const email = data.user.email?.trim().toLowerCase();
   if (!email) return null;
   const { data: rows } = await supabase.from('chat_users').select('id').eq('email', email).limit(2);
   return rows?.length === 1 ? Number(rows[0].id) : null;

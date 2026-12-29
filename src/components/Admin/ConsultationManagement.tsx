@@ -301,7 +301,8 @@ const ConsultationManagement: React.FC = () => {
       // Notify user on Telegram (business account)
       try {
         await supabase.functions.invoke('consultation-telegram-notify', {
-          body: { booking_id: selectedBooking.id, action: 'approve' }
+          body: { booking_id: selectedBooking.id, action: 'approve' },
+          headers: token ? { 'x-session-token': token } : undefined
         });
       } catch (tgError) {
         console.error('Telegram notify error:', tgError);
@@ -352,7 +353,8 @@ const ConsultationManagement: React.FC = () => {
       // Notify user on Telegram (business account)
       try {
         await supabase.functions.invoke('consultation-telegram-notify', {
-          body: { booking_id: bookingId, action: 'reject' }
+          body: { booking_id: bookingId, action: 'reject' },
+          headers: token ? { 'x-session-token': token } : undefined
         });
       } catch (tgError) {
         console.error('Telegram notify error:', tgError);
