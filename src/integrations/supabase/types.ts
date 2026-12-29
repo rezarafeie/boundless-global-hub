@@ -2968,7 +2968,6 @@ export type Database = {
           phone: string
           reminder_sent_at: string | null
           slot_id: string
-          sms_notify_action: string | null
           status: string
           updated_at: string
           user_id: number
@@ -2992,7 +2991,6 @@ export type Database = {
           phone: string
           reminder_sent_at?: string | null
           slot_id: string
-          sms_notify_action?: string | null
           status?: string
           updated_at?: string
           user_id: number
@@ -3015,7 +3013,6 @@ export type Database = {
           phone?: string
           reminder_sent_at?: string | null
           slot_id?: string
-          sms_notify_action?: string | null
           status?: string
           updated_at?: string
           user_id?: number
@@ -3234,6 +3231,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      consultation_sms_claims: {
+        Row: {
+          action: string
+          booking_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          booking_id: string
+          created_at?: string
+        }
+        Update: {
+          action?: string
+          booking_id?: string
+          created_at?: string
+        }
+        Relationships: []
       }
       consultation_telegram_links: {
         Row: {
