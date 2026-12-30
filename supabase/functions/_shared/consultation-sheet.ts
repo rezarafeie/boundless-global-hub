@@ -2,6 +2,9 @@ export const CONSULT_SHEET_ID = '1RUnb_cEQLJVzT0XPVSglNfJ7wKpnLTOF1GoHth6XMiw';
 export const CONSULT_SHEET_TAB = 'صف مشاوره';
 const BASE = `https://connector-gateway.lovable.dev/google_sheets/v4/spreadsheets/${CONSULT_SHEET_ID}`;
 const TAB = `'${CONSULT_SHEET_TAB}'`;
+// AF is the only system-owned booking-ID column. O belongs to staff follow-up notes.
+const ID_COLUMN = 'AF';
+const ID_COLUMN_INDEX = 31;
 export function sheetStatus(status: string): string {
   const mapped: Record<string, string> = { confirmed: 'approved', pending: 'pending', completed: 'done', cancelled: 'canceled', no_show: 'canceled' };
   if (!(status in mapped)) throw new Error('وضعیت مشاوره نامعتبر است');
@@ -10,10 +13,10 @@ export function sheetStatus(status: string): string {
 const digits = (value: unknown) => String(value ?? '').replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
 const phone = (value: unknown) => digits(value).replace(/\D/g, '').replace(/^(0098|98)(?=9\d{9}$)/, '').replace(/^0(?=9\d{9}$)/, '');
 export function matchingRows(rows: unknown[][], booking: any): number[] {
-  const exact = rows.flatMap((r, i) => String(r[14] ?? '') === booking.id ? [i + 1] : []);
+  const exact = rows.flatMap((r, i) => String(r[ID_COLUMN_INDEX] ?? '') === booking.id ? [i + 1] : []);
   if (exact.length) return exact;
   return rows.flatMap((r, i) => {
-    if (i === 0 || r[14]) return [];
+    if (i === 0 || r[ID_COLUMN_INDEX]) return [];
     const identity = phone(booking.phone) && phone(r[1]) === phone(booking.phone)
       && (!r[2] || String(r[2]) === String(booking.user_id))
       && (!r[3] || !booking.email || String(r[3]).trim().toLowerCase() === String(booking.email).trim().toLowerCase());
@@ -27,12 +30,15 @@ export function sheetPlan(rows: unknown[][], booking: any) {
   if (matches.length) {
     const data = matches.flatMap(n => [
       ...(timing.some((v, i) => String(rows[n - 1][5 + i] ?? '') !== v) ? [{ range: `${TAB}!F${n}:H${n}`, values: [timing] }] : []),
-      ...(rows[n - 1][14] !== booking.id ? [{ range: `${TAB}!O${n}`, values: [[booking.id]] }] : []),
+      ...(rows[n - 1][ID_COLUMN_INDEX] !== booking.id ? [{ range: `${TAB}!${ID_COLUMN}${n}`, values: [[booking.id]] }] : []),
     ]);
     return { data, values: [], matched: matches.length };
   }
-  // J:N belong to staff; never overwrite their notes, products or codes.
-  return { data: [], values: [[booking.full_name ?? '', booking.phone ?? '', booking.user_id ?? '', booking.email ?? '', '', ...timing, booking.description ?? '', '', '', '', '', '', booking.id]], matched: 0 };
+  // J:AE belong to staff follow-up, products, codes and payments; never overwrite them.
+  const values = Array(ID_COLUMN_INDEX + 1).fill('');
+  values.splice(0, 9, booking.full_name ?? '', booking.phone ?? '', booking.user_id ?? '', booking.email ?? '', '', ...timing, booking.description ?? '');
+  values[ID_COLUMN_INDEX] = booking.id;
+  return { data: [], values: [values], matched: 0 };
 }
 // Sheets may return a date/time as an ISO string or as a spreadsheet serial.
 function appointmentKey(row: unknown[]) {
@@ -45,7 +51,7 @@ function appointmentKey(row: unknown[]) {
   return day && minute !== null ? `${day}:${String(minute).padStart(4, '0')}` : null;
 }
 export function consultationSortRequests(rows: unknown[][], sheetId: number) {
-  const first = rows.findIndex((r, i) => i > 0 && /^[a-f0-9-]{36}$/i.test(String(r[14] ?? '')));
+  const first = rows.findIndex((r, i) => i > 0 && /^[a-f0-9-]{36}$/i.test(String(r[ID_COLUMN_INDEX] ?? '')));
   if (first < 0) return [];
   const sortable = (row: unknown[]) => /^\d{4}-\d{2}-\d{2}$/.test(digits(row[5])) && /^\d{2}:\d{2}$/.test(digits(row[6]));
   const requests: any[] = [];
@@ -76,14 +82,14 @@ export async function syncConsultationSheet(client: any, bookingId: string, requ
     if (!res.ok) { const details = await res.text(); console.error(`Google Sheets [${res.status}]: ${details}`); throw new Error(`Google Sheets [${res.status}]: ${details}`); }
     return res.json();
   };
-  const sheet = await call(`/values/${TAB}!A:O`);
+  const sheet = await call(`/values/${TAB}!A:AF`);
   // Re-read the saved booking after the sheet read, rather than using a client status.
   const { data: booking, error } = await client.from('consultation_bookings').select('id,full_name,phone,user_id,email,status,description,slot:consultation_slots(date,start_time)').eq('id', bookingId).single();
   if (error || !booking) throw new Error('رزرو مشاوره یافت نشد');
   const plan = sheetPlan(sheet.values ?? [], booking);
   if (plan.data.length) await call('/values:batchUpdate', 'POST', { valueInputOption: 'RAW', data: plan.data });
-  if (plan.values.length) await call(`/values/${TAB}!A:O:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { values: plan.values });
-  const latestSheet = await call(`/values/${TAB}!A:O`);
+  if (plan.values.length) await call(`/values/${TAB}!A:AF:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, 'POST', { values: plan.values });
+  const latestSheet = await call(`/values/${TAB}!A:AF`);
   const metadata = await call('?fields=sheets(properties(sheetId,title))');
   const properties = metadata.sheets?.find((s: any) => s.properties?.title === CONSULT_SHEET_TAB)?.properties;
   if (!properties) throw new Error('برگه مشاوره یافت نشد');
